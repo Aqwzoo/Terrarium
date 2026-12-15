@@ -1,0 +1,184 @@
+export const UPDATE_LOGS = [
+  {
+    version: 'v1.0.1',
+    date: '2026-12-15',
+    title: '2D Bioluminescent Engine & Public Launch',
+    changes: [
+      'Restored smooth 60 FPS 2D HTML5 Canvas with tapered curved Bezier tendrils and optical radial node glow.',
+      'Added responsive cursor-centered exponential zoom and manual-only node pinning.',
+      'Added public Terms & Cookies notice and interactive changelog pop-up.'
+    ]
+  }
+];
+
+export const CURRENT_VERSION = UPDATE_LOGS[0].version;
+
+const TERMS_CONSENT_KEY = 'cxrpos_terms_accepted_v1';
+const LAST_SEEN_VERSION_KEY = 'cxrpos_last_seen_version';
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function initLegalAndChangelog() {
+  const headerVersionPill = document.getElementById('headerVersionPill');
+  const termsVersionBadge = document.getElementById('termsVersionBadge');
+  const whatsNewFooterVersion = document.getElementById('whatsNewFooterVersion');
+
+  const termsGateModal = document.getElementById('termsGateModal');
+  const whatsNewModal = document.getElementById('whatsNewModal');
+  const whatsNewTitle = document.getElementById('whatsNewTitle');
+  const whatsNewList = document.getElementById('whatsNewList');
+  const btnToggleHistory = document.getElementById('btnToggleHistory');
+  const settingsConsentState = document.getElementById('settingsConsentState');
+
+  let showingAllHistory = false;
+
+  if (headerVersionPill) headerVersionPill.textContent = CURRENT_VERSION;
+  if (termsVersionBadge) termsVersionBadge.textContent = CURRENT_VERSION;
+  if (whatsNewFooterVersion) whatsNewFooterVersion.textContent = 'Release ' + CURRENT_VERSION;
+
+  function switchConsentTab(tabId) {
+    document.querySelectorAll('#termsTabBar .seg-tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.ctab === tabId);
+    });
+    document.querySelectorAll('.consent-section').forEach((sec) => {
+      sec.classList.toggle('active', sec.id === 'csec-' + tabId);
+    });
+  }
+
+  function updateConsentLabel() {
+    if (!settingsConsentState) return;
+    try {
+      const raw = localStorage.getItem(TERMS_CONSENT_KEY);
+      if (!raw) {
+        settingsConsentState.textContent = 'Consent: Pending';
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      settingsConsentState.textContent =
+        parsed.mode === 'essential_only'
+          ? 'Consent: Essential Storage Only'
+          : 'Consent: Accepted (' + (parsed.acceptedAt || '').slice(0, 10) + ')';
+    } catch {
+      settingsConsentState.textContent = 'Consent: Active';
+    }
+  }
+
+  function renderWhatsNew(fullHistory) {
+    showingAllHistory = Boolean(fullHistory);
+    const entries = fullHistory ? UPDATE_LOGS : [UPDATE_LOGS[0]];
+    whatsNewTitle.textContent = fullHistory
+      ? 'CXRPOS RELEASE HISTORY (' + UPDATE_LOGS.length + ')'
+      : "WHAT'S NEW IN CXRPOS " + CURRENT_VERSION;
+
+    whatsNewList.innerHTML = entries
+      .map((entry) => {
+        const items = (entry.changes || [])
+          .map((line) => '<li>' + escapeHtml(line) + '</li>')
+          .join('');
+        return (
+          '<div class="release-block">' +
+            '<div class="row-between">' +
+              '<span class="release-tag">' + escapeHtml(entry.version) + '</span>' +
+              '<span style="font-family:\'JetBrains Mono\',monospace; font-size:11px; color:#a3a3a3;">' + escapeHtml(entry.date) + '</span>' +
+            '</div>' +
+            '<div style="font-family:\'Space Grotesk\',sans-serif; font-size:14px; font-weight:700; color:#ffffff;">' +
+              escapeHtml(entry.title) +
+            '</div>' +
+            '<ul class="release-list">' + items + '</ul>' +
+          '</div>'
+        );
+      })
+      .join('');
+
+    if (UPDATE_LOGS.length > 1) {
+      btnToggleHistory.style.display = 'inline-block';
+      btnToggleHistory.textContent = fullHistory ? 'Latest Release Only' : 'View Full History';
+    } else {
+      btnToggleHistory.style.display = 'none';
+    }
+  }
+
+  function openWhatsNew(fullHistory = false) {
+    renderWhatsNew(fullHistory);
+    whatsNewModal.classList.add('open');
+  }
+
+  function closeWhatsNew() {
+    whatsNewModal.classList.remove('open');
+    try {
+      localStorage.setItem(LAST_SEEN_VERSION_KEY, CURRENT_VERSION);
+    } catch {}
+  }
+
+  function checkUnseenVersion() {
+    let seen = '';
+    try {
+      seen = localStorage.getItem(LAST_SEEN_VERSION_KEY) || '';
+    } catch {}
+    if (seen !== CURRENT_VERSION) {
+      openWhatsNew(false);
+    }
+  }
+
+  function saveConsent(mode) {
+    const firstTime = !localStorage.getItem(TERMS_CONSENT_KEY);
+    try {
+      localStorage.setItem(
+        TERMS_CONSENT_KEY,
+        JSON.stringify({
+          mode,
+          version: CURRENT_VERSION,
+          acceptedAt: new Date().toISOString()
+        })
+      );
+    } catch {}
+    updateConsentLabel();
+    termsGateModal.classList.remove('open');
+    if (firstTime) {
+      checkUnseenVersion();
+    }
+  }
+
+  // Event bindings
+  document.querySelectorAll('#termsTabBar .seg-tab').forEach((btn) => {
+    btn.addEventListener('click', () => switchConsentTab(btn.dataset.ctab));
+  });
+
+  document.getElementById('btnConsentAccept')?.addEventListener('click', () => saveConsent('accepted'));
+  document.getElementById('btnConsentEssential')?.addEventListener('click', () => saveConsent('essential_only'));
+
+  document.getElementById('btnOpenChangelog')?.addEventListener('click', () => openWhatsNew(true));
+  document.getElementById('btnCloseWhatsNew')?.addEventListener('click', closeWhatsNew);
+  whatsNewModal?.addEventListener('click', (e) => {
+    if (e.target === whatsNewModal) closeWhatsNew();
+  });
+  btnToggleHistory?.addEventListener('click', () => renderWhatsNew(!showingAllHistory));
+
+  // Initial Gate Evaluation
+  updateConsentLabel();
+  let hasConsent = false;
+  try {
+    hasConsent = Boolean(localStorage.getItem(TERMS_CONSENT_KEY));
+  } catch {}
+
+  if (!hasConsent) {
+    switchConsentTab('overview');
+    termsGateModal.classList.add('open');
+  } else {
+    checkUnseenVersion();
+  }
+
+  return {
+    openTermsModal: () => {
+      switchConsentTab('overview');
+      termsGateModal.classList.add('open');
+    },
+    closeWhatsNew
+  };
+}
