@@ -1,16 +1,13 @@
-# CXRPOS
-**Bioluminescent Dendritic Knowledge & Game Systems Engine**
+# CXRPOS (`v1.0.1`)
 
-Cxrpos is a fast, local-first spatial knowledge graph and game architecture workspace inspired by Obsidian. Built on a 60 FPS HTML5 Canvas renderer with infinite zoom and tapered neural filaments, it connects notes, mechanics, lore, and sprints through `[[WikiLinks]]` and an autonomous BYOK AI Co-Designer.
+**2D Bioluminescent Spatial Knowledge Graph & Game-Dev Second Brain** built with zero-build-step ES6+ Modules, Modular CSS3, and a 60 FPS HTML5 2D Canvas engine.
 
-## Core Features
-- **60 FPS Dendritic Canvas:** Smooth force-directed and dendritic topology with infinite zoom-out and non-bloating crisp node rendering.
-- **Game Dev Archetypes:** Organize concepts across `SYS` (Gameplay), `LORE` (Narrative), `LVL` (Level Design), `ART` (Art/VFX), `CODE` (Tech), and `TASK` (Sprints).
-- **Obsidian-Style Markdown & `[[WikiLinks]]`:** Instant bidirectional linking, backlinks, and live graph growth as you write.
-- **Universal BYOK AI Co-Designer:** Bring your own API key (OpenAI, Gemini, Anthropic, or OpenRouter) to autonomously synthesize and link new nodes directly onto your map.
-- **Zero-Friction Vault Management:** Runs locally in the browser with instant JSON export/import, 1-click node deletion, and single-root reset controls.
+## Features
+- **60 FPS 2D Optical Canvas (`js/renderer.js`):** Deep obsidian spatial grid, smooth radial gradient node auras (`createRadialGradient`), 1-hop hover neighbor illumination, tapered quadratic Bezier tendrils, directional light packets, and cursor-centered exponential zoom (`0.08x` – `4.5x`).
+- **Force Physics & Manual-Only Pinning (`js/physics.js`):** Switch between `Constellation` (force-directed physics) and `Radial` (concentric root hierarchy). Dragging moves nodes temporarily and releases them back into live physics on `mouseup`; pinning is strictly manual via the Studio drawer's **Pin** toggle.
+- **Obsidian-Grade Note & `[[WikiLink]]` Studio (`js/store.js` & `js/app.js`):** Write, Split, and Preview Markdown modes, live `[[` autocomplete, automatic node sprouting, incoming backlink tracking, undo/redo history, and 1-click **Export AI Context Pack** (`MASTER_CONTEXT.md`).
+- **Direct Browser BYOK AI Co-Designer (`js/ai-agent.js`):** Connect Google Gemini, OpenAI, Anthropic Claude, or OpenRouter using your local API key to synthesize subsystems and spawn interconnected nodes via `cxrpos-actions`.
+- **Public Onboarding & Release Notes (`js/changelog.js`):** First-visit Terms of Service & Local Storage notice plus an automatic white-on-black "What's New" modal.
 
-## Quick Start
-1. Open the live GitHub Pages deployment (or open `index.html` locally in any modern browser).
-2. Click any node to edit its Markdown specification, or type `[[New Concept]]` to branch out new tendrils.
-3. Open **Settings > AI & Co-Designer** to connect your preferred LLM API key.
+## Deployment (GitHub Pages / Static Hosting)
+Because CXRPOS uses native ES6 modules (`<script type="module">`), serve the repository over HTTP/HTTPS (such as GitHub Pages, Vercel, Netlify, or `npx serve .`) rather than opening `index.html` over `file://`.
