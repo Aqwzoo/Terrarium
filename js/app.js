@@ -77,7 +77,8 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function refreshHudCounters() {
@@ -138,14 +139,12 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
 
     const pal = getPalette(node.archetype);
     studioNodeDot.style.background = pal.hex;
-    studioNodeDot.style.boxShadow = '0 0 10px ' + pal.hex;
     studioNodeMeta.textContent = 'DEPTH ' + (node.depth || 0) + ' · ' + node.archetype;
 
     studioTitleInput.value = node.title;
     studioMarkdownInput.value = node.content || '';
     updatePinButtonUi(node.pinned);
 
-    // Extract engine tag
     const tags = Array.isArray(node.tags) ? node.tags : [];
     let engine = '';
     const cleanTags = [];
@@ -177,22 +176,17 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
   }
 
   function updatePinButtonUi(isPinned) {
-    btnTogglePinNode.textContent = isPinned ? '📌 Pinned' : 'Pin';
+    btnTogglePinNode.textContent = isPinned ? 'Pinned' : 'Pin';
     btnTogglePinNode.classList.toggle('active', Boolean(isPinned));
   }
 
   function renderStudioPills(node) {
     studioArchetypePills.innerHTML = '';
     DISPLAY_ARCHETYPES.forEach((arch) => {
-      const pal = getPalette(arch);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'arch-tag-btn' + (node.archetype === arch ? ' active' : '');
       btn.textContent = arch;
-      if (node.archetype === arch) {
-        btn.style.borderColor = pal.hex;
-        btn.style.color = pal.core;
-      }
       btn.addEventListener('click', () => {
         store.pushHistory();
         node.archetype = arch;
@@ -234,11 +228,17 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
     } else {
       outgoing.forEach((title) => {
         const target = store.titleMap.get(title.toLowerCase());
-        const pal = target ? getPalette(target.archetype) : { hex: '#64748b' };
+        const pal = target ? getPalette(target.archetype) : { hex: '#71717a' };
         const pill = document.createElement('button');
         pill.type = 'button';
         pill.className = 'synapse-pill';
-        pill.innerHTML = '<span class="dot" style="background:' + pal.hex + ';"></span><span>' + escapeHtml(title) + '</span>';
+        const dotEl = document.createElement('span');
+        dotEl.className = 'dot';
+        dotEl.style.background = pal.hex;
+        const labelEl = document.createElement('span');
+        labelEl.textContent = title;
+        pill.appendChild(dotEl);
+        pill.appendChild(labelEl);
         pill.addEventListener('click', () => resolveWikiLink(title));
         outgoingLinkChips.appendChild(pill);
       });
@@ -255,7 +255,13 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
         const pill = document.createElement('button');
         pill.type = 'button';
         pill.className = 'synapse-pill';
-        pill.innerHTML = '<span class="dot" style="background:' + pal.hex + ';"></span><span>' + escapeHtml(src.title) + '</span>';
+        const dotEl = document.createElement('span');
+        dotEl.className = 'dot';
+        dotEl.style.background = pal.hex;
+        const labelEl = document.createElement('span');
+        labelEl.textContent = src.title;
+        pill.appendChild(dotEl);
+        pill.appendChild(labelEl);
         pill.addEventListener('click', () => {
           renderer.burstNodePulses(src.id);
           selectNode(src.id, true);
@@ -278,7 +284,7 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
     selectNode(target.id, true);
   }
 
-  // Markdown Rendering with Clickable [[WikiLinks]]
+  // XSS-Safe Markdown Rendering (Sanitizes all raw HTML entities prior to token expansion)
   function renderMarkdownPreview() {
     const node = store.nodeMap.get(selectedNodeId);
     if (!node) return;
@@ -288,6 +294,7 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
     let inFence = false;
     let fenceBuf = [];
     let listType = null;
+    const wikiChipTargets = [];
 
     const closeList = () => {
       if (listType) {
@@ -296,35 +303,33 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
       }
     };
 
-    const formatInline = (text) => {
+    const formatInline = (rawText) => {
       const codeTokens = [];
-      let out = escapeHtml(text);
+      // 1. Escape all HTML characters first so user input can never inject tags or event handlers
+      let out = escapeHtml(rawText);
 
-      out = out.replace(/`([^`]+)`/g, (_, body) => {
+      // 2. Isolate inline code spans before applying bold/italic/wikilink transforms
+      out = out.replace(/`([^`\n]+)`/g, (_, body) => {
         const key = '@@CODE_' + codeTokens.length + '@@';
         codeTokens.push('<code>' + body + '</code>');
         return key;
       });
 
-      out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-      out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      out = out.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+      out = out.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
 
-      out = out.replace(/\[\[([^\[\]]+)\]\]/g, (_, linkName) => {
-        const clean = linkName.trim();
-        const target = store.titleMap.get(clean.toLowerCase());
-        const pal = target ? getPalette(target.archetype) : { hex: '#64748b', rgb: '100, 116, 139' };
-        const border = target ? '1px solid ' + pal.hex : '1px dashed #64748b';
-        return (
-          '<span class="wiki-chip" data-wiki="' +
-          escapeHtml(clean) +
-          '" style="background:rgba(' +
-          pal.rgb +
-          ',0.18); border:' +
-          border +
-          '; color:#fff;">[[' +
-          escapeHtml(clean) +
-          ']]</span>'
-        );
+      // 3. Replace [[WikiLinks]] with indexed safe buttons (raw title stored in JS array, never interpolated unescaped)
+      out = out.replace(/\[\[([^\[\]\n]+)\]\]/g, (_, escapedLinkName) => {
+        const unescapedName = escapedLinkName
+          .replace(/&#39;/g, "'")
+          .replace(/&quot;/g, '"')
+          .replace(/&gt;/g, '>')
+          .replace(/&lt;/g, '<')
+          .replace(/&amp;/g, '&')
+          .trim();
+        const chipIdx = wikiChipTargets.length;
+        wikiChipTargets.push(unescapedName);
+        return '<span class="wiki-chip" data-wiki-idx="' + chipIdx + '">[[' + escapedLinkName.trim() + ']]</span>';
       });
 
       codeTokens.forEach((tok, i) => {
@@ -394,7 +399,11 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
       html || '<p class="muted-caption">Empty system spec. Switch to Write mode to author notes.</p>';
 
     studioMarkdownPreview.querySelectorAll('.wiki-chip').forEach((el) => {
-      el.addEventListener('click', () => resolveWikiLink(el.dataset.wiki));
+      const idx = Number(el.dataset.wikiIdx);
+      const targetTitle = wikiChipTargets[idx];
+      if (targetTitle) {
+        el.addEventListener('click', () => resolveWikiLink(targetTitle));
+      }
     });
   }
 
@@ -440,19 +449,31 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
       const row = document.createElement('div');
       row.className = 'ac-option' + (i === acState.index ? ' selected' : '');
       if (item.create) {
-        row.innerHTML = '<span style="color:#38bdf8;">' + escapeHtml(item.label) + '</span><span class="kbd-hint">New</span>';
+        const lbl = document.createElement('span');
+        lbl.textContent = item.label;
+        const kbd = document.createElement('span');
+        kbd.className = 'kbd-hint';
+        kbd.textContent = 'New';
+        row.appendChild(lbl);
+        row.appendChild(kbd);
       } else {
         const pal = getPalette(item.node.archetype);
-        row.innerHTML =
-          '<span style="display:flex; align-items:center; gap:7px;"><span class="dot" style="background:' +
-          pal.hex +
-          ';"></span>' +
-          escapeHtml(item.label) +
-          '</span><span class="mono-dim" style="color:' +
-          pal.hex +
-          ';">' +
-          item.node.archetype +
-          '</span>';
+        const left = document.createElement('span');
+        left.style.cssText = 'display:flex; align-items:center; gap:7px;';
+        const dot = document.createElement('span');
+        dot.className = 'dot';
+        dot.style.background = pal.hex;
+        const lbl = document.createElement('span');
+        lbl.textContent = item.label;
+        left.appendChild(dot);
+        left.appendChild(lbl);
+
+        const tag = document.createElement('span');
+        tag.className = 'mono-dim';
+        tag.textContent = item.node.archetype;
+
+        row.appendChild(left);
+        row.appendChild(tag);
       }
       row.addEventListener('mousedown', (e) => {
         e.preventDefault();
@@ -508,7 +529,7 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
     aiTargetNodeName.textContent = node ? node.title : 'Cxrpos Core';
     const autoOn = Boolean(store.vault.settings.ai.autoSpawn);
     aiAutoSpawnStatus.textContent = autoOn ? 'Auto-Spawn ON' : 'Manual Apply';
-    aiAutoSpawnStatus.style.color = autoOn ? '#10b981' : '#f59e0b';
+    aiAutoSpawnStatus.style.color = autoOn ? '#ffffff' : '#a1a1aa';
   }
 
   function appendChatMessage(role, text, actions = []) {
@@ -520,18 +541,18 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
       const bar = document.createElement('div');
       bar.className = 'mutation-banner';
       if (store.vault.settings.ai.autoSpawn) {
-        bar.innerHTML = '<span>✦ Spawned ' + actions.length + ' graph mutation(s)</span>';
+        bar.textContent = 'Applied ' + actions.length + ' graph mutation(s)';
       } else {
         const lbl = document.createElement('span');
         lbl.textContent = actions.length + ' mutation(s) ready';
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'btn-subtle btn-xs';
+        btn.className = 'btn-mono btn-xs';
         btn.textContent = 'Apply to Graph';
         btn.addEventListener('click', () => {
           applyAiActions(actions);
           btn.disabled = true;
-          btn.textContent = 'Applied ✓';
+          btn.textContent = 'Applied';
         });
         bar.appendChild(lbl);
         bar.appendChild(btn);
@@ -600,7 +621,7 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
       }
     }
     if (spawnedCount > 0) {
-      showToast('✦ AI Co-Designer spawned ' + spawnedCount + ' node(s)');
+      showToast('AI Co-Designer spawned ' + spawnedCount + ' node(s)');
     }
   }
 
@@ -674,11 +695,11 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
       }
     } catch (err) {
       thinkingEl.remove();
-      appendChatMessage('assistant', '⚠ ' + (err?.message || 'AI request failed.'));
+      appendChatMessage('assistant', 'Error: ' + (err?.message || 'AI request failed.'));
     } finally {
       aiBusy = false;
       telemetryDot.className = 'pulse-dot';
-      telemetryStatus.textContent = 'VAULT READY';
+      telemetryStatus.textContent = 'LOCAL-FIRST • ZERO-TELEMETRY';
     }
   }
 
@@ -701,12 +722,24 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
       const pal = getPalette(n.archetype);
       const row = document.createElement('div');
       row.className = 'search-item';
-      row.innerHTML =
-        '<span style="display:flex; align-items:center; gap:8px; min-width:0;">' +
-          '<span class="dot" style="background:' + pal.hex + ';"></span>' +
-          '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + escapeHtml(n.title) + '</span>' +
-        '</span>' +
-        '<span class="mono-dim" style="color:' + pal.hex + ';">' + n.archetype + '</span>';
+
+      const left = document.createElement('span');
+      left.style.cssText = 'display:flex; align-items:center; gap:8px; min-width:0;';
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.style.background = pal.hex;
+      const lbl = document.createElement('span');
+      lbl.style.cssText = 'overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+      lbl.textContent = n.title;
+      left.appendChild(dot);
+      left.appendChild(lbl);
+
+      const arch = document.createElement('span');
+      arch.className = 'mono-dim';
+      arch.textContent = n.archetype;
+
+      row.appendChild(left);
+      row.appendChild(arch);
       row.addEventListener('mousedown', (e) => {
         e.preventDefault();
         quickSearchInput.value = '';
@@ -720,9 +753,15 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
       const createRow = document.createElement('div');
       createRow.className = 'search-item';
       createRow.style.borderTop = '1px solid var(--border-hairline)';
-      createRow.innerHTML =
-        '<span style="color:#38bdf8;">+ Spawn "' + escapeHtml(rawQuery.trim()) + '"</span>' +
-        '<span class="kbd-hint">Enter</span>';
+
+      const lbl = document.createElement('span');
+      lbl.textContent = '+ Spawn "' + rawQuery.trim() + '"';
+      const hint = document.createElement('span');
+      hint.className = 'kbd-hint';
+      hint.textContent = 'Enter';
+
+      createRow.appendChild(lbl);
+      createRow.appendChild(hint);
       createRow.addEventListener('mousedown', (e) => {
         e.preventDefault();
         const created = store.createNode({ title: rawQuery.trim(), parentId: selectedNodeId });
@@ -852,7 +891,7 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
     if (!selectedNodeId) return;
     const pinned = store.toggleNodePin(selectedNodeId);
     updatePinButtonUi(pinned);
-    showToast(pinned ? '📌 Node coordinates pinned' : 'Node unpinned (live physics active)');
+    showToast(pinned ? 'Node coordinates pinned' : 'Node unpinned (live physics active)');
   });
 
   btnDeleteNode.addEventListener('click', () => {
@@ -1012,7 +1051,7 @@ import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
 
   document.getElementById('btnCopyContextPack').addEventListener('click', () => {
     navigator.clipboard.writeText(contextPackTextarea.value).then(() => {
-      showToast('📋 Copied MASTER_CONTEXT.md to clipboard');
+      showToast('Copied MASTER_CONTEXT.md to clipboard');
     });
   });
 
