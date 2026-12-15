@@ -1,5 +1,15 @@
 export const UPDATE_LOGS = [
   {
+    version: 'v1.0.2',
+    date: '2026-12-15',
+    title: 'White-on-Black Engineering HUD & Security Hardening',
+    changes: [
+      'Refactored HUD bars, drawers, and modals into a pure white-on-black monochrome engineering interface with crisp 14px SVG line icons.',
+      'Upgraded canvas void to pure #000000 with an ultra-clean hairline dot grid to maximize bioluminescent node contrast.',
+      'Widened command search bar, unified 32px control alignment, hardened XSS-safe Markdown preview sanitization, and added LOCAL-FIRST • ZERO-TELEMETRY status indicator.'
+    ]
+  },
+  {
     version: 'v1.0.1',
     date: '2026-12-15',
     title: '2D Bioluminescent Engine & Public Launch',
@@ -21,7 +31,8 @@ function escapeHtml(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export function initLegalAndChangelog() {
@@ -85,7 +96,7 @@ export function initLegalAndChangelog() {
           '<div class="release-block">' +
             '<div class="row-between">' +
               '<span class="release-tag">' + escapeHtml(entry.version) + '</span>' +
-              '<span style="font-family:\'JetBrains Mono\',monospace; font-size:11px; color:#a3a3a3;">' + escapeHtml(entry.date) + '</span>' +
+              '<span style="font-family:\'JetBrains Mono\',monospace; font-size:11px; color:#a1a1aa;">' + escapeHtml(entry.date) + '</span>' +
             '</div>' +
             '<div style="font-family:\'Space Grotesk\',sans-serif; font-size:14px; font-weight:700; color:#ffffff;">' +
               escapeHtml(entry.title) +
@@ -145,7 +156,6 @@ export function initLegalAndChangelog() {
     }
   }
 
-  // Event bindings
   document.querySelectorAll('#termsTabBar .seg-tab').forEach((btn) => {
     btn.addEventListener('click', () => switchConsentTab(btn.dataset.ctab));
   });
@@ -160,7 +170,6 @@ export function initLegalAndChangelog() {
   });
   btnToggleHistory?.addEventListener('click', () => renderWhatsNew(!showingAllHistory));
 
-  // Initial Gate Evaluation
   updateConsentLabel();
   let hasConsent = false;
   try {
