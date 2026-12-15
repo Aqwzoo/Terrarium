@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self';" />
   <title>CXRPOS — 2D Bioluminescent Spatial Knowledge Graph &amp; Game-Dev Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -12,19 +13,19 @@
 <body>
   <canvas id="graphCanvas"></canvas>
 
-  <!-- Top-Left Brand, Version Pill, Changelog Trigger, Search & 2D Layout Switcher -->
-  <header class="hud-top-left glass-surface">
+  <!-- Top-Left Monochrome Engineering Command Bar -->
+  <header class="hud-top-left surface-panel">
     <div class="brand-cluster">
       <svg class="brand-brain-icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
         <path fill="#ffffff" d="M13.2 2.5c-2.6 0-4.8 1.2-6.1 3.1C5.1 6.1 3.6 7.9 3.6 10.1c0 1.4.6 2.7 1.6 3.6-.2.6-.3 1.2-.3 1.8 0 2.5 1.9 4.5 4.4 4.7.6 0 1.1-.1 1.6-.3.3 1.1.5 2.1.5 2.6h2.3c0-1.1-.3-2.5-.8-3.8 1.5-.3 2.8-1.1 3.7-2.2 1.7-.4 3-1.9 3-3.7 0-1-.4-1.9-1-2.6.5-.8.8-1.7.8-2.7 0-2.9-2.4-5.1-6.2-5.1zm-1.4 2.2c.9 0 1.7.2 2.4.5-.5.4-.8 1-.8 1.7 0 .4.3.7.7.7s.7-.3.7-.7c0-.4.3-.8.7-.9 1.2.6 2.1 1.7 2.1 3.1 0 .6-.2 1.2-.5 1.7-.6-.4-1.3-.6-2.1-.6-.4 0-.7.3-.7.7s.3.7.7.7c1.2 0 2.1.9 2.1 2.1 0 1.1-.8 2-1.9 2.1-.3-.8-1-1.4-1.9-1.4-.4 0-.7.3-.7.7s.3.7.7.7c.4 0 .7.3.7.7 0 .6-.6 1.1-1.4 1.1-.5 0-1-.2-1.3-.6-.2-.3-.6-.4-.9-.2-.3.2-.4.6-.2.9.2.3.4.5.6.7-.3.1-.7.2-1 .2-1.7 0-3-1.3-3-3 0-.5.1-1 .4-1.4.6.3 1.3.4 2 .3.4-.1.6-.4.6-.8-.1-.4-.4-.6-.8-.6-.8.1-1.6-.2-2.1-.8-.6-.6-.9-1.4-.9-2.2 0-1.6 1.2-2.9 2.8-3.1.4 0 .6-.3.6-.7 0-.3-.2-.6-.5-.7 1-1.4 2.6-2.2 4.4-2.2z" />
       </svg>
       <span class="brand-name">CXRPOS</span>
-      <span class="version-pill" id="headerVersionPill">v1.0.1</span>
-      <button type="button" class="info-btn" id="btnOpenChangelog" title="What's New &amp; Release Notes" aria-label="Open Release Notes">i</button>
+      <span class="version-pill" id="headerVersionPill">v1.0.2</span>
+      <button type="button" class="info-btn" id="btnOpenChangelog" title="Release Notes &amp; Changelog" aria-label="Open Release Notes">i</button>
     </div>
 
     <div class="search-box">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.2" aria-hidden="true">
+      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="11" cy="11" r="8"></circle>
         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
       </svg>
@@ -38,28 +39,76 @@
       <button type="button" class="seg-tab" data-layout="radial">Radial</button>
     </div>
 
-    <button type="button" class="btn-subtle" id="btnFitGraph" title="Fit Graph to Viewport (F)">Fit</button>
-    <button type="button" class="btn-subtle btn-square" id="btnUndo" title="Undo (⌘Z)" disabled>↶</button>
-    <button type="button" class="btn-subtle btn-square" id="btnRedo" title="Redo (⌘⇧Z)" disabled>↷</button>
-    <button type="button" class="btn-subtle btn-square" id="btnOpenSettings" title="Workspace Settings &amp; BYOK AI">⚙</button>
+    <button type="button" class="btn-mono" id="btnFitGraph" title="Fit Graph to Viewport (F)">
+      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="15 3 21 3 21 9"></polyline>
+        <polyline points="9 21 3 21 3 15"></polyline>
+        <line x1="21" y1="3" x2="14" y2="10"></line>
+        <line x1="3" y1="21" x2="10" y2="14"></line>
+      </svg>
+      <span>Fit</span>
+    </button>
+
+    <button type="button" class="btn-mono btn-square" id="btnUndo" title="Undo (⌘Z)" aria-label="Undo" disabled>
+      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 7v6h6"></path>
+        <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+      </svg>
+    </button>
+
+    <button type="button" class="btn-mono btn-square" id="btnRedo" title="Redo (⌘⇧Z)" aria-label="Redo" disabled>
+      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 7v6h-6"></path>
+        <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"></path>
+      </svg>
+    </button>
+
+    <button type="button" class="btn-mono btn-square" id="btnOpenSettings" title="Workspace Settings &amp; BYOK AI" aria-label="Workspace Settings">
+      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
   </header>
 
-  <!-- Top-Right Telemetry, Context Pack & AI Co-Designer Trigger -->
-  <div class="hud-top-right glass-surface">
-    <div class="telemetry-badge" id="telemetryBadge" title="Local Vault &amp; Graph Telemetry">
+  <!-- Top-Right Security Posture, Context Pack & Actions -->
+  <div class="hud-top-right surface-panel">
+    <div class="telemetry-badge" id="telemetryBadge" title="All graph vaults and BYOK API keys remain strictly in local browser storage with direct client-side TLS requests and zero external analytics.">
       <span class="pulse-dot" id="telemetryDot"></span>
-      <span id="telemetryStatus">VAULT READY</span>
+      <span id="telemetryStatus">LOCAL-FIRST • ZERO-TELEMETRY</span>
       <span class="hide-sm divider-v">|</span>
-      <span class="hide-sm"><strong id="countNodes">0</strong>N · <strong id="countLinks">0</strong>S</span>
+      <span class="hide-sm"><strong id="countNodes" style="color:#ffffff;">0</strong>N · <strong id="countLinks" style="color:#ffffff;">0</strong>S</span>
     </div>
 
-    <button type="button" class="btn-amber" id="btnOpenContextPack" title="Compile MASTER_CONTEXT.md for Cursor, Claude, or ChatGPT">📦 Export AI Context Pack</button>
-    <button type="button" class="btn-subtle" id="btnSpawnNode" title="Create Connected System Node">+ Node</button>
-    <button type="button" class="btn-accent" id="btnToggleAiDrawer" title="Toggle AI Game-Dev Co-Designer">✦ AI Co-Designer</button>
+    <button type="button" class="btn-mono" id="btnOpenContextPack" title="Compile MASTER_CONTEXT.md for Cursor, Claude, or ChatGPT">
+      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <line x1="16" y1="13" x2="8" y2="13"></line>
+        <line x1="16" y1="17" x2="8" y2="17"></line>
+      </svg>
+      <span>Export AI Context Pack</span>
+    </button>
+
+    <button type="button" class="btn-primary" id="btnSpawnNode" title="Create Connected System Node">
+      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+      <span>Node</span>
+    </button>
+
+    <button type="button" class="btn-mono" id="btnToggleAiDrawer" title="Toggle AI Game-Dev Co-Designer">
+      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="4 17 10 11 4 5"></polyline>
+        <line x1="12" y1="19" x2="20" y2="19"></line>
+      </svg>
+      <span>AI Co-Designer</span>
+    </button>
   </div>
 
-  <!-- Bottom-Left Archetype Legend & Viewport Readout -->
-  <footer class="hud-bottom-left glass-surface hide-sm">
+  <!-- Bottom-Left Monochrome Status & Archetype Legend Bar -->
+  <footer class="hud-bottom-left surface-panel hide-sm">
     <span class="legend-tag"><i class="dot" style="background:#f59e0b;"></i>SYS</span>
     <span class="legend-tag"><i class="dot" style="background:#06b6d4;"></i>CODE/GFX</span>
     <span class="legend-tag"><i class="dot" style="background:#f43f5e;"></i>PHYS/BUG</span>
@@ -67,35 +116,67 @@
     <span class="legend-tag"><i class="dot" style="background:#a855f7;"></i>AI/ART</span>
     <span class="legend-tag"><i class="dot" style="background:#38bdf8;"></i>TASK</span>
     <span class="divider-v">|</span>
-    <span id="zoomLevelReadout" class="mono-dim">95%</span>
+    <span id="zoomLevelReadout" class="mono-dim" style="color:#ffffff;">95%</span>
     <span class="divider-v">|</span>
-    <span class="muted-caption">Drag: Pan/Move · Scroll: Zoom · Click: Inspect</span>
+    <span class="muted-caption">Drag: Move · Scroll: Zoom · Click: Inspect</span>
   </footer>
 
   <!-- Left Slide-Over Drawer: BYOK AI Co-Designer -->
-  <aside id="aiDrawer" class="side-drawer drawer-left glass-surface" aria-label="AI Co-Designer">
+  <aside id="aiDrawer" class="side-drawer drawer-left surface-panel" aria-label="AI Co-Designer">
     <div class="drawer-head">
       <div class="drawer-head-title">
-        <span style="color:#c084fc; font-size:15px;">✦</span>
+        <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="4 17 10 11 4 5"></polyline>
+          <line x1="12" y1="19" x2="20" y2="19"></line>
+        </svg>
         <span>AI Game-Dev Co-Designer</span>
       </div>
       <div class="drawer-head-actions">
-        <button type="button" class="btn-subtle btn-xs" id="btnClearAiChat">Clear</button>
-        <button type="button" class="btn-subtle btn-square-sm" id="btnCloseAiDrawer" aria-label="Close AI Drawer">✕</button>
+        <button type="button" class="btn-mono btn-xs" id="btnClearAiChat">Clear</button>
+        <button type="button" class="btn-mono btn-square-sm" id="btnCloseAiDrawer" aria-label="Close AI Drawer">
+          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
     </div>
 
     <div class="drawer-scroll">
       <div class="telemetry-badge space-between">
-        <span>Focus: <strong id="aiTargetNodeName" style="color:#fff;">Cxrpos Core</strong></span>
-        <span id="aiAutoSpawnStatus" style="color:#10b981;">Auto-Spawn ON</span>
+        <span>Focus: <strong id="aiTargetNodeName" style="color:#ffffff;">Cxrpos Core</strong></span>
+        <span id="aiAutoSpawnStatus">Auto-Spawn ON</span>
       </div>
 
       <div class="preset-grid" id="aiPresetGrid">
-        <button type="button" class="preset-chip" data-prompt="Architect System: Decompose the focused system into 3 modular subsystems with deterministic state contracts and [[WikiLinks]] back to this node.">⚡ Architect System</button>
-        <button type="button" class="preset-chip" data-prompt="Physics & Kinematics Math: Provide exact vector kinematics, spring-damper equations, or shader math for this node and spawn a dedicated implementation sub-node.">📐 Physics / Shader Math</button>
-        <button type="button" class="preset-chip" data-prompt="Edge-Case & Bug Audit: Audit this system and its linked neighbors for race conditions, frame-rate dependency, or physics tunneling, and spawn BUG/TASK nodes.">🐞 Edge-Case Audit</button>
-        <button type="button" class="preset-chip" data-prompt="Diegetic HUD & Flow: Design a diegetic UI feedback loop and state flow connected to this system and create linked UI specification nodes.">🎮 Design HUD Flow</button>
+        <button type="button" class="preset-chip" data-prompt="Architect System: Decompose the focused system into 3 modular subsystems with deterministic state contracts and [[WikiLinks]] back to this node.">
+          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>
+          <span>Architect System</span>
+        </button>
+        <button type="button" class="preset-chip" data-prompt="Physics & Kinematics Math: Provide exact vector kinematics, spring-damper equations, or shader math for this node and spawn a dedicated implementation sub-node.">
+          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+          <span>Physics / Shader Math</span>
+        </button>
+        <button type="button" class="preset-chip" data-prompt="Edge-Case & Bug Audit: Audit this system and its linked neighbors for race conditions, frame-rate dependency, or physics tunneling, and spawn BUG/TASK nodes.">
+          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          <span>Edge-Case Audit</span>
+        </button>
+        <button type="button" class="preset-chip" data-prompt="Diegetic HUD & Flow: Design a diegetic UI feedback loop and state flow connected to this system and create linked UI specification nodes.">
+          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="3" y1="9" x2="21" y2="9"></line>
+            <line x1="9" y1="21" x2="9" y2="9"></line>
+          </svg>
+          <span>Design HUD Flow</span>
+        </button>
       </div>
 
       <div class="chat-stream" id="aiChatStream">
@@ -106,22 +187,27 @@
 
       <div class="chat-composer">
         <textarea id="aiUserPrompt" placeholder="Describe a mechanic, shader pass, state machine, or bug..."></textarea>
-        <button type="button" class="btn-accent" id="btnSendAiPrompt" style="height:54px; padding:0 14px;">Send</button>
+        <button type="button" class="btn-primary" id="btnSendAiPrompt" style="height:54px; padding:0 14px;">Send</button>
       </div>
     </div>
   </aside>
 
   <!-- Right Slide-Over Drawer: Obsidian-Grade Note & WikiLink Studio -->
-  <aside id="studioDrawer" class="side-drawer drawer-right glass-surface" aria-label="System Note Studio">
+  <aside id="studioDrawer" class="side-drawer drawer-right surface-panel" aria-label="System Note Studio">
     <div class="drawer-head">
       <div class="drawer-head-title">
-        <span id="studioNodeDot" class="dot" style="width:10px; height:10px; background:#f59e0b; box-shadow:0 0 10px #f59e0b;"></span>
+        <span id="studioNodeDot" class="dot" style="width:9px; height:9px; background:#f59e0b;"></span>
         <span id="studioNodeMeta" class="mono-dim">DEPTH 0 · SYS</span>
       </div>
       <div class="drawer-head-actions">
-        <button type="button" class="btn-subtle btn-xs" id="btnTogglePinNode" title="Explicitly pin/unpin node coordinates">Pin</button>
+        <button type="button" class="btn-mono btn-xs" id="btnTogglePinNode" title="Explicitly pin/unpin node coordinates">Pin</button>
         <button type="button" class="btn-danger btn-xs" id="btnDeleteNode" title="Delete selected node">Delete</button>
-        <button type="button" class="btn-subtle btn-square-sm" id="btnCloseStudioDrawer" aria-label="Close Studio Drawer">✕</button>
+        <button type="button" class="btn-mono btn-square-sm" id="btnCloseStudioDrawer" aria-label="Close Studio Drawer">
+          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
     </div>
 
@@ -180,29 +266,29 @@
             <path fill="#ffffff" d="M13.2 2.5c-2.6 0-4.8 1.2-6.1 3.1C5.1 6.1 3.6 7.9 3.6 10.1c0 1.4.6 2.7 1.6 3.6-.2.6-.3 1.2-.3 1.8 0 2.5 1.9 4.5 4.4 4.7.6 0 1.1-.1 1.6-.3.3 1.1.5 2.1.5 2.6h2.3c0-1.1-.3-2.5-.8-3.8 1.5-.3 2.8-1.1 3.7-2.2 1.7-.4 3-1.9 3-3.7 0-1-.4-1.9-1-2.6.5-.8.8-1.7.8-2.7 0-2.9-2.4-5.1-6.2-5.1zm-1.4 2.2c.9 0 1.7.2 2.4.5-.5.4-.8 1-.8 1.7 0 .4.3.7.7.7s.7-.3.7-.7c0-.4.3-.8.7-.9 1.2.6 2.1 1.7 2.1 3.1 0 .6-.2 1.2-.5 1.7-.6-.4-1.3-.6-2.1-.6-.4 0-.7.3-.7.7s.3.7.7.7c1.2 0 2.1.9 2.1 2.1 0 1.1-.8 2-1.9 2.1-.3-.8-1-1.4-1.9-1.4-.4 0-.7.3-.7.7s.3.7.7.7c.4 0 .7.3.7.7 0 .6-.6 1.1-1.4 1.1-.5 0-1-.2-1.3-.6-.2-.3-.6-.4-.9-.2-.3.2-.4.6-.2.9.2.3.4.5.6.7-.3.1-.7.2-1 .2-1.7 0-3-1.3-3-3 0-.5.1-1 .4-1.4.6.3 1.3.4 2 .3.4-.1.6-.4.6-.8-.1-.4-.4-.6-.8-.6-.8.1-1.6-.2-2.1-.8-.6-.6-.9-1.4-.9-2.2 0-1.6 1.2-2.9 2.8-3.1.4 0 .6-.3.6-.7 0-.3-.2-.6-.5-.7 1-1.4 2.6-2.2 4.4-2.2z" />
           </svg>
           <div>
-            <h2 id="termsGateHeading" style="font-family:'Space Grotesk',sans-serif; font-size:16px; color:#fff;">Welcome to CXRPOS — Terms &amp; Privacy Notice</h2>
-            <p style="font-size:11px; color:var(--text-secondary);">Local-First Spatial Architecture Studio · Public Release</p>
+            <h2 id="termsGateHeading" style="font-family:'Space Grotesk',sans-serif; font-size:15px; color:#ffffff;">Welcome to CXRPOS — Terms &amp; Security Notice</h2>
+            <p style="font-size:11px; color:var(--text-secondary);">Local-First Spatial Architecture Studio · Zero-Telemetry Architecture</p>
           </div>
         </div>
-        <span class="version-pill" id="termsVersionBadge">v1.0.1</span>
+        <span class="version-pill" id="termsVersionBadge">v1.0.2</span>
       </div>
 
       <div class="consent-tab-bar" id="termsTabBar">
         <button type="button" class="seg-tab active" data-ctab="overview">Summary</button>
         <button type="button" class="seg-tab" data-ctab="terms">Terms of Service</button>
-        <button type="button" class="seg-tab" data-ctab="storage">Local Storage &amp; Cookies</button>
+        <button type="button" class="seg-tab" data-ctab="storage">Local Storage &amp; Security</button>
       </div>
 
       <div class="consent-scroll">
         <div class="consent-section active" id="csec-overview">
-          <p>CXRPOS operates as a local-first spatial workspace. Before entering, please review our public terms and browser storage usage:</p>
+          <p>CXRPOS operates as a strictly local-first spatial workspace with zero third-party telemetry. Review our public terms and browser storage model before entering:</p>
           <div class="policy-box">
             <h4>User-Owned Intellectual Property</h4>
-            <p>All game specifications, architectural nodes, Markdown documents, and exported <code>MASTER_CONTEXT.md</code> packs remain 100% owned by you and are stored locally in your browser.</p>
+            <p>All game specifications, architectural nodes, Markdown documents, and exported <code>MASTER_CONTEXT.md</code> packs remain 100% owned by you and are stored locally on your device.</p>
           </div>
           <div class="policy-box">
-            <h4>Essential Local Storage &amp; Zero Ad Trackers</h4>
-            <p>CXRPOS uses browser <code>localStorage</code> solely to save your graph vault, layout preferences, consent status, and optional BYOK AI keys directly on your device. No third-party advertising trackers are used.</p>
+            <h4>Zero-Telemetry &amp; Client-Side TLS</h4>
+            <p>CXRPOS uses browser <code>localStorage</code> solely to save your graph vault, layout preferences, consent status, and optional BYOK AI keys locally. Direct HTTPS TLS calls are made only to your chosen AI endpoint when triggered.</p>
           </div>
         </div>
 
@@ -210,7 +296,7 @@
           <div class="policy-box">
             <h4>CXRPOS Public Terms of Service (Effective December 15, 2026)</h4>
             <p><strong>1. Ownership:</strong> You retain full copyright and ownership over all content created within CXRPOS.</p>
-            <p><strong>2. BYOK AI Disclaimer:</strong> When you configure a personal API key for Google Gemini, OpenAI, Anthropic, or OpenRouter, requests are transmitted directly from your browser to your selected provider. AI outputs should be verified before production deployment.</p>
+            <p><strong>2. BYOK AI Disclaimer:</strong> When you configure a personal API key for Google Gemini, OpenAI, Anthropic, or OpenRouter, requests are transmitted directly from your browser over HTTPS to your selected provider.</p>
             <p><strong>3. No Warranty:</strong> CXRPOS is provided "as is". Export JSON backups regularly via Settings.</p>
           </div>
         </div>
@@ -228,8 +314,8 @@
       </div>
 
       <div class="consent-foot">
-        <button type="button" class="btn-subtle" id="btnConsentEssential">Essential Storage Only</button>
-        <button type="button" class="btn-accent" id="btnConsentAccept">Accept &amp; Enter Workspace</button>
+        <button type="button" class="btn-mono" id="btnConsentEssential">Essential Storage Only</button>
+        <button type="button" class="btn-primary" id="btnConsentAccept">Accept &amp; Enter Workspace</button>
       </div>
     </div>
   </div>
@@ -248,7 +334,7 @@
       </div>
       <div class="monochrome-body" id="whatsNewList"></div>
       <div class="monochrome-foot">
-        <span class="mono-dim" id="whatsNewFooterVersion">Release v1.0.1</span>
+        <span class="mono-dim" id="whatsNewFooterVersion">Release v1.0.2</span>
         <button type="button" class="monochrome-btn" id="btnToggleHistory">View Full History</button>
       </div>
     </div>
@@ -259,9 +345,18 @@
     <div class="modal-panel" style="width:740px;">
       <div class="drawer-head">
         <div class="drawer-head-title">
-          <span id="contextPackTitle">📦 MASTER_CONTEXT.md — AI Coding Agent Context Pack</span>
+          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+          </svg>
+          <span id="contextPackTitle">MASTER_CONTEXT.md — AI Coding Agent Context Pack</span>
         </div>
-        <button type="button" class="btn-subtle btn-square-sm" id="btnCloseContextPack">✕</button>
+        <button type="button" class="btn-mono btn-square-sm" id="btnCloseContextPack" aria-label="Close Context Pack Modal">
+          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
       <div class="modal-scroll">
         <div class="row-between">
@@ -275,8 +370,21 @@
         <div class="row-between">
           <span class="muted-caption">Paste into Cursor, Claude, or ChatGPT for full architectural awareness.</span>
           <div style="display:flex; gap:8px;">
-            <button type="button" class="btn-subtle" id="btnDownloadContextPack">⬇ Download .md</button>
-            <button type="button" class="btn-accent" id="btnCopyContextPack">📋 Copy Master Prompt</button>
+            <button type="button" class="btn-mono" id="btnDownloadContextPack">
+              <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>Download .md</span>
+            </button>
+            <button type="button" class="btn-primary" id="btnCopyContextPack">
+              <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>Copy Master Prompt</span>
+            </button>
           </div>
         </div>
       </div>
@@ -288,9 +396,18 @@
     <div class="modal-panel">
       <div class="drawer-head">
         <div class="drawer-head-title">
-          <span id="settingsModalTitle">⚙ CXRPOS Control Core</span>
+          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span id="settingsModalTitle">CXRPOS Control Core</span>
         </div>
-        <button type="button" class="btn-subtle btn-square-sm" id="btnCloseSettings">✕</button>
+        <button type="button" class="btn-mono btn-square-sm" id="btnCloseSettings" aria-label="Close Settings">
+          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
 
       <div class="settings-tab-bar" id="settingsTabBar">
@@ -333,8 +450,8 @@
             </div>
           </div>
 
-          <label style="display:flex; align-items:center; gap:9px; cursor:pointer; color:#e2e8f0; font-size:12.5px;">
-            <input id="setAiAutoSpawn" type="checkbox" checked style="width:15px; height:15px; accent-color:#38bdf8;" />
+          <label style="display:flex; align-items:center; gap:9px; cursor:pointer; color:#ffffff; font-size:12.5px;">
+            <input id="setAiAutoSpawn" type="checkbox" checked style="width:15px; height:15px; accent-color:#ffffff;" />
             <span>Auto-Spawn Nodes from AI <code>cxrpos-actions</code></span>
           </label>
         </div>
@@ -359,29 +476,43 @@
         </div>
 
         <div class="settings-section" id="stab-vault">
-          <div style="display:flex; flex-wrap:wrap; gap:9px;">
-            <button type="button" class="btn-subtle" id="btnExportJson">⬇ Export CXRPOS JSON</button>
-            <button type="button" class="btn-subtle" id="btnImportJson">⬆ Import CXRPOS JSON</button>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button type="button" class="btn-mono" id="btnExportJson">
+              <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>Export CXRPOS JSON</span>
+            </button>
+            <button type="button" class="btn-mono" id="btnImportJson">
+              <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <span>Import CXRPOS JSON</span>
+            </button>
             <input id="inputImportJson" type="file" accept=".json,application/json" style="display:none;" />
           </div>
 
           <div style="border-top:1px solid var(--border-hairline); padding-top:12px; display:flex; flex-direction:column; gap:8px;">
             <span class="micro-heading">Workspace Reset</span>
-            <div style="display:flex; flex-wrap:wrap; gap:9px;">
-              <button type="button" class="btn-subtle" id="btnResetBlueprint">Restore Game-Dev Blueprint</button>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button type="button" class="btn-mono" id="btnResetBlueprint">Restore Game-Dev Blueprint</button>
               <button type="button" class="btn-danger" id="btnWipeToRoot">Wipe to 1-Node Soma Root</button>
             </div>
           </div>
 
           <div style="border-top:1px solid var(--border-hairline); padding-top:12px; display:flex; align-items:center; justify-content:space-between;">
             <span id="settingsConsentState" class="muted-caption">Consent: Active</span>
-            <button type="button" class="btn-subtle btn-xs" id="btnReviewTerms">Review Terms &amp; Cookies</button>
+            <button type="button" class="btn-mono btn-xs" id="btnReviewTerms">Review Terms &amp; Security</button>
           </div>
         </div>
 
         <div class="row-between" style="border-top:1px solid var(--border-hairline); padding-top:12px;">
-          <button type="button" class="link-text-btn" id="btnFooterTerms">Terms &amp; Cookies</button>
-          <button type="button" class="btn-accent" id="btnSaveSettings">Save Settings</button>
+          <button type="button" class="link-text-btn" id="btnFooterTerms">Terms &amp; Security</button>
+          <button type="button" class="btn-primary" id="btnSaveSettings">Save Settings</button>
         </div>
       </div>
     </div>
