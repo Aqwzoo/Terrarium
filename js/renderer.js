@@ -331,29 +331,23 @@ export class BioluminescentCanvasRenderer {
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // 1. Deep Obsidian Void (#04060d)
-    ctx.fillStyle = '#04060d';
+    // 1. Pure Pitch-Black Obsidian Void (#000000)
+    ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, w, h);
 
-    const vignette = ctx.createRadialGradient(w * 0.5, h * 0.5, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
-    vignette.addColorStop(0, 'rgba(13, 19, 34, 0.42)');
-    vignette.addColorStop(1, 'rgba(2, 4, 9, 0.88)');
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, w, h);
-
-    // 2. Zoom-Fading Micro-Dot Spatial Grid
+    // 2. Ultra-Clean Hairline Monochrome Dot Grid (rgba(255, 255, 255, 0.06))
     const zoom = this.cam.zoom;
-    const fineAlpha = Math.min(0.24, Math.max(0, (zoom - 0.22) * 0.34));
-    const macroAlpha = Math.min(0.20, Math.max(0.05, (0.70 - zoom) * 0.25 + 0.08));
+    const fineAlpha = Math.min(0.08, Math.max(0, (zoom - 0.25) * 0.11));
+    const macroAlpha = Math.min(0.09, Math.max(0.03, (0.70 - zoom) * 0.08 + 0.045));
 
     const drawGrid = (spacing, alpha, dotSize) => {
-      if (alpha <= 0.005) return;
+      if (alpha <= 0.004) return;
       const tl = this.screenToWorld(0, 0);
       const br = this.screenToWorld(w, h);
       const startX = Math.floor(tl.x / spacing) * spacing;
       const startY = Math.floor(tl.y / spacing) * spacing;
 
-      ctx.fillStyle = 'rgba(148, 163, 184, ' + alpha.toFixed(3) + ')';
+      ctx.fillStyle = 'rgba(255, 255, 255, ' + alpha.toFixed(3) + ')';
       ctx.beginPath();
       for (let wx = startX; wx <= br.x; wx += spacing) {
         const sx = (wx - this.cam.x) * zoom + w * 0.5;
@@ -365,8 +359,8 @@ export class BioluminescentCanvasRenderer {
       ctx.fill();
     };
 
-    drawGrid(48, fineAlpha, 1.15);
-    drawGrid(240, macroAlpha, 1.5);
+    drawGrid(48, fineAlpha, 1.0);
+    drawGrid(240, macroAlpha, 1.3);
 
     // World Space Transform
     ctx.save();
@@ -376,7 +370,7 @@ export class BioluminescentCanvasRenderer {
 
     if (this.physics.layoutMode === 'radial') {
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
       ctx.lineWidth = 1 / zoom;
       ctx.setLineDash([4 / zoom, 6 / zoom]);
       [190, 380, 570].forEach((r) => {
@@ -404,13 +398,13 @@ export class BioluminescentCanvasRenderer {
       const isDirect = focusId && (src.id === focusId || dst.id === focusId);
       const isLit = focusId && litSet.has(src.id) && litSet.has(dst.id);
 
-      let targetAlpha = tendrilOpacity * (link.isPrimary ? 0.45 : 0.28);
+      let targetAlpha = tendrilOpacity * (link.isPrimary ? 0.48 : 0.30);
       if (focusId) {
         targetAlpha = isDirect
-          ? Math.min(0.95, tendrilOpacity * 1.05)
+          ? Math.min(0.95, tendrilOpacity * 1.08)
           : isLit
-          ? tendrilOpacity * 0.42
-          : 0.06;
+          ? tendrilOpacity * 0.44
+          : 0.07;
       }
 
       if (typeof link._alpha !== 'number') link._alpha = targetAlpha;
@@ -420,7 +414,6 @@ export class BioluminescentCanvasRenderer {
       const palA = getPalette(src.archetype);
       const palB = getPalette(dst.archetype);
 
-      // Draw organic tapered Bezier filament (wider near root/source, sleek toward target)
       const dx = dst.x - src.x;
       const dy = dst.y - src.y;
       const len = Math.max(1, Math.hypot(dx, dy));
@@ -467,7 +460,7 @@ export class BioluminescentCanvasRenderer {
       ctx.moveTo(tail.x, tail.y);
       ctx.lineTo(head.x, head.y);
       ctx.strokeStyle = p.color;
-      ctx.globalAlpha = fade * 0.75;
+      ctx.globalAlpha = fade * 0.78;
       ctx.lineWidth = (p.size * 1.1) / Math.pow(zoom, 0.25);
       ctx.stroke();
 
@@ -491,7 +484,6 @@ export class BioluminescentCanvasRenderer {
       const isBug = node.status === 'Bug' || node.archetype === 'BUG';
       const pal = isBug ? ARCHETYPES.BUG : getPalette(node.archetype);
 
-      // Dim unrelated nodes to 0.22 opacity when hovering/selecting
       const targetAlpha = !focusId || litSet.has(node.id) ? 1.0 : 0.22;
       const targetBoost = isHovered || isSelected ? 1.0 : isNeighbor ? 0.55 : 0.0;
 
@@ -506,10 +498,9 @@ export class BioluminescentCanvasRenderer {
       ctx.save();
       ctx.globalAlpha = node._visAlpha;
 
-      // Smooth radial gradient aura
       const auraGrad = ctx.createRadialGradient(node.x, node.y, coreR * 0.15, node.x, node.y, auraR);
-      const cOp = Math.min(0.75, 0.26 + node._auraBoost * 0.30);
-      const mOp = Math.min(0.36, 0.08 + node._auraBoost * 0.13);
+      const cOp = Math.min(0.78, 0.28 + node._auraBoost * 0.30);
+      const mOp = Math.min(0.38, 0.09 + node._auraBoost * 0.14);
       auraGrad.addColorStop(0, 'rgba(' + pal.rgb + ', ' + cOp.toFixed(3) + ')');
       auraGrad.addColorStop(0.45, 'rgba(' + pal.rgb + ', ' + mOp.toFixed(3) + ')');
       auraGrad.addColorStop(1, 'rgba(' + pal.rgb + ', 0)');
@@ -519,19 +510,17 @@ export class BioluminescentCanvasRenderer {
       ctx.arc(node.x, node.y, auraR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Delicate hairline ring
       const ringR = coreR + (isSelected || isHovered ? 4.2 : 2.6);
       ctx.beginPath();
       ctx.arc(node.x, node.y, ringR, 0, Math.PI * 2);
       ctx.strokeStyle = isSelected
-        ? 'rgba(255, 255, 255, 0.88)'
+        ? 'rgba(255, 255, 255, 0.92)'
         : isHovered || isNeighbor
-        ? 'rgba(' + pal.rgb + ', 0.72)'
-        : 'rgba(255, 255, 255, 0.16)';
+        ? 'rgba(' + pal.rgb + ', 0.78)'
+        : 'rgba(255, 255, 255, 0.18)';
       ctx.lineWidth = (isSelected ? 1.45 : 0.95) / Math.pow(zoom, 0.2);
       ctx.stroke();
 
-      // Anti-aliased bioluminescent core sphere
       const coreGrad = ctx.createRadialGradient(
         node.x - coreR * 0.28,
         node.y - coreR * 0.28,
@@ -549,9 +538,8 @@ export class BioluminescentCanvasRenderer {
       ctx.arc(node.x, node.y, coreR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Explicit pin indicator dot
       if (node.pinned) {
-        ctx.fillStyle = '#04060d';
+        ctx.fillStyle = '#000000';
         ctx.beginPath();
         ctx.arc(node.x, node.y, coreR * 0.27, 0, Math.PI * 2);
         ctx.fill();
@@ -562,7 +550,7 @@ export class BioluminescentCanvasRenderer {
 
     ctx.restore(); // Exit World Space -> Screen Space Typography
 
-    // 6. Non-Overlapping Subpixel Typography
+    // 6. Sharp Monochrome-Framed Node Typography
     const labelBoxes = [];
     const sorted = [...this.store.vault.nodes].sort((a, b) => {
       const sa = (a.id === this.selectedNodeId ? 100 : 0) + (a.id === this.hoveredNodeId ? 90 : 0) + (litSet.has(a.id) ? 40 : 0) - (a.depth || 0);
@@ -608,16 +596,14 @@ export class BioluminescentCanvasRenderer {
       ctx.save();
       ctx.globalAlpha = typeof node._visAlpha === 'number' ? node._visAlpha : 1.0;
 
-      ctx.fillStyle = isHot ? 'rgba(6, 9, 17, 0.90)' : 'rgba(4, 6, 13, 0.72)';
+      ctx.fillStyle = isHot ? 'rgba(5, 5, 5, 0.94)' : 'rgba(0, 0, 0, 0.78)';
       ctx.beginPath();
-      this.roundRect(ctx, lx - 5, ly - 1, totalW + 10, boxH, 5);
+      this.roundRect(ctx, lx - 5, ly - 1, totalW + 10, boxH, 4);
       ctx.fill();
 
-      if (isHot) {
-        ctx.strokeStyle = 'rgba(' + pal.rgb + ', 0.45)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
+      ctx.strokeStyle = isHot ? 'rgba(255, 255, 255, 0.34)' : 'rgba(255, 255, 255, 0.08)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
 
       let cursorX = lx;
       if (badgeW > 0) {
@@ -630,7 +616,7 @@ export class BioluminescentCanvasRenderer {
       }
 
       ctx.font = (isHot || (node.depth || 0) === 0 ? '600 ' : '500 ') + fontSize + 'px "Inter", sans-serif';
-      ctx.fillStyle = isHot ? '#ffffff' : '#cbd5e1';
+      ctx.fillStyle = isHot ? '#ffffff' : '#e4e4e7';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(node.title, cursorX, ly + boxH * 0.5);
