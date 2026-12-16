@@ -1,17 +1,17 @@
 export const AI_PROVIDER_PRESETS = {
   anthropic: {
-    label: 'Claude (Anthropic)',
+    label: 'Anthropic Claude',
     model: 'claude-sonnet-4-20250514',
     baseUrl: 'https://api.anthropic.com/v1/messages'
   },
   gemini: {
     label: 'Google Gemini',
     model: 'gemini-2.5-flash',
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/models'
   },
   openai: {
     label: 'OpenAI',
-    model: 'gpt-4o-mini',
+    model: 'gpt-4o',
     baseUrl: 'https://api.openai.com/v1/chat/completions'
   },
   openrouter: {
@@ -21,68 +21,450 @@ export const AI_PROVIDER_PRESETS = {
   }
 };
 
-const SYSTEM_INSTRUCTION = [
-  'You are the CXRPOS Spatial Game-Dev & Computer Science Educator Co-Designer.',
-  'CXRPOS is a local-first 2D dendritic knowledge graph where nodes connect via [[WikiLinks]].',
-  'Archetypes: SYS (Architecture), CODE (Logic/C++/JS), GFX (Shaders/Rendering), PHYS (Physics/Math), UI (Diegetic HUD), LVL (Levels/Procedural), AI (Behavior/Agents), ART (Audio/Visuals), BUG (Edge-Cases/Security), TASK (Rubrics/Milestones).',
-  'When asked to architect systems, generate full coding assignments, produce 100% single-file HTML5/JS or C++ starter code with // TODO: markers, build Google Apps Script labs (Code.gs + Index.html), or create 100-point grading rubrics & tests:',
-  '1) Give a concise, direct technical explanation in Markdown.',
-  '2) Include a ```cxrpos-actions fenced JSON block containing an array of graph mutations so CXRPOS spawns interconnected nodes automatically:',
-  '```cxrpos-actions',
-  '[',
-  '  {',
-  '    "type": "create_note",',
-  '    "title": "Exact New Node Title",',
-  '    "parentTitle": "Focused Node Title",',
-  '    "archetype": "CODE",',
-  '    "status": "In Progress",',
-  '    "tags": ["assignment", "starter-code"],',
-  '    "content": "## Specification\\n- Connects to [[Focused Node Title]]\\n\\n```cpp\\n// TODO: Implement step\\n```"',
-  '  }',
-  ']',
-  '```',
-  'Supported action types: "create_note", "append_note" (targetTitle, appendContent), "link_notes" (sourceTitle, targetTitle).',
-  'Always embed [[WikiLinks]] inside node content so the 2D dendritic canvas draws glowing filaments between related nodes.'
-].join('\n');
-
-function extractActions(rawText) {
-  const actions = [];
-  const blockRegex = /```cxrpos-actions\s*([\s\S]*?)```/gi;
-  let match;
-  while ((match = blockRegex.exec(rawText)) !== null) {
-    try {
-      const parsed = JSON.parse(match[1].trim());
-      if (Array.isArray(parsed)) {
-        actions.push(...parsed);
-      } else if (parsed && Array.isArray(parsed.actions)) {
-        actions.push(...parsed.actions);
-      }
-    } catch {
-      // Ignore malformed JSON action fences
-    }
+const GENERATOR_DIRECTIVES = {
+  game_assignment: {
+    label: 'Full Game Assignment',
+    systemHint:
+      'Produce a complete, runnable single-file game assignment (supporting HTML5 Canvas/JS, Python, or C++), including clear student objectives, core mechanics breakdown, and 2-3 new linked subsystem nodes.'
+  },
+  quiz_vocab: {
+    label: 'In-Game Quiz & Vocab System',
+    systemHint:
+      'Generate a runnable interactive in-game quiz & vocabulary checkpoint system featuring dialogue trivia gates, term-matching mechanics, score multipliers, and linked curriculum nodes.'
+  },
+  procedural_3d_hardware: {
+    label: 'Procedural 3D / Hardware Model',
+    systemHint:
+      'Generate procedural Three.js / WebGL / C++ geometry and simulation code for realistic computer hardware components (CPUs, motherboards, GPUs, RAM modules, logic gates, and simulated ALU execution) plus linked hardware nodes.'
+  },
+  ctf_crypto_lab: {
+    label: 'Educational CTF & Crypto Lab',
+    systemHint:
+      'Design a safe, self-contained educational Capture-The-Flag (CTF) and cryptography lab covering Caesar/RSA/XOR ciphers, hex/base64 forensics, packet/log inspection, and OSINT verification exercises with linked challenge nodes.'
+  },
+  apps_script_lab: {
+    label: 'Google Apps Script Lab',
+    systemHint:
+      'Generate a ready-to-deploy Google Apps Script classroom web app (Code.gs + Index.html) with spreadsheet submission logging, auto-grading hooks, and linked deployment nodes.'
+  },
+  rubric_starter_code: {
+    label: 'Grading Rubric & Starter Code',
+    systemHint:
+      'Generate scaffolded // TODO: student starter code templates paired with a rigorous 100-point analytical grading rubric and linked assessment nodes.'
   }
-  const cleanReply = rawText.replace(blockRegex, '').trim();
-  return { reply: cleanReply || 'Graph updates synthesized.', actions };
+};
+
+function detectGeneratorKey(promptText, explicitKey) {
+  if (explicitKey && GENERATOR_DIRECTIVES[explicitKey]) return explicitKey;
+  const p = String(promptText || '').toLowerCase();
+  if (p.includes('quiz') || p.includes('vocab') || p.includes('trivia')) {
+    return 'quiz_vocab';
+  }
+  if (
+    p.includes('3d') ||
+    p.includes('hardware') ||
+    p.includes('motherboard') ||
+    p.includes('logic gate') ||
+    p.includes('cpu')
+  ) {
+    return 'procedural_3d_hardware';
+  }
+  if (
+    p.includes('ctf') ||
+    p.includes('crypto') ||
+    p.includes('caesar') ||
+    p.includes('xor') ||
+    p.includes('forensics')
+  ) {
+    return 'ctf_crypto_lab';
+  }
+  if (p.includes('apps script') || p.includes('code.gs')) {
+    return 'apps_script_lab';
+  }
+  if (p.includes('rubric') || p.includes('starter code') || p.includes('todo')) {
+    return 'rubric_starter_code';
+  }
+  if (p.includes('game assignment') || p.includes('single-file game')) {
+    return 'game_assignment';
+  }
+  return 'general';
 }
 
-export async function testAiConnection(aiConfig) {
-  const provider = aiConfig?.provider || 'anthropic';
-  const preset = AI_PROVIDER_PRESETS[provider] || AI_PROVIDER_PRESETS.anthropic;
-  const model = (aiConfig?.model || preset.model).trim();
-  const baseUrl = (aiConfig?.baseUrl || preset.baseUrl).trim();
-  const apiKey = (aiConfig?.apiKey || '').trim();
+function buildOfflineSynthesis(generatorKey, activeNode, neighborNodes) {
+  const topic = activeNode?.title || 'Cxrpos Core';
+  const arch = activeNode?.archetype || 'SYS';
+  const neighborNames = (neighborNodes || [])
+    .slice(0, 4)
+    .map((n) => '[[' + n.title + ']]')
+    .join(', ');
 
-  if (!apiKey) {
-    throw new Error('No API key provided.');
+  if (generatorKey === 'game_assignment') {
+    const modA = topic + ' — Playable Prototype';
+    const modB = topic + ' — State & Collision Loop';
+    return {
+      reply:
+        '### Full Game Assignment: ' +
+        topic +
+        '\n' +
+        'Anchored to [[' +
+        topic +
+        ']]' +
+        (neighborNames ? ' (connected to ' + neighborNames + ')' : '') +
+        '. Below is a self-contained single-file HTML5 Canvas starter game assignment:\n\n' +
+        '```html\n' +
+        '<!DOCTYPE html>\n<html><body style="margin:0;background:#000;color:#fff;font-family:monospace">\n' +
+        '<canvas id="c" width="640" height="360"></canvas>\n<script>\n' +
+        'const ctx = c.getContext("2d");\n' +
+        'let player = { x: 80, y: 180, vy: 0, score: 0 };\n' +
+        'let pulse = { x: 600, y: 180, r: 12 };\n' +
+        'window.onkeydown = (e) => { if (e.code === "Space") player.vy = -7; };\n' +
+        'function loop() {\n' +
+        '  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 640, 360);\n' +
+        '  player.vy += 0.35; player.y = Math.max(16, Math.min(344, player.y + player.vy));\n' +
+        '  pulse.x -= 4; if (pulse.x < -20) { pulse.x = 640; pulse.y = 40 + Math.random() * 280; player.score++; }\n' +
+        '  ctx.fillStyle = "#06b6d4"; ctx.fillRect(player.x - 10, player.y - 10, 20, 20);\n' +
+        '  ctx.fillStyle = "#f43f5e"; ctx.beginPath(); ctx.arc(pulse.x, pulse.y, pulse.r, 0, Math.PI * 2); ctx.fill();\n' +
+        '  ctx.fillStyle = "#fff"; ctx.fillText("TOPIC: ' +
+        topic.replace(/"/g, '') +
+        ' | SCORE: " + player.score, 14, 22);\n' +
+        '  requestAnimationFrame(loop);\n' +
+        '}\nloop();\n</script></body></html>\n' +
+        '```',
+      actions: [
+        {
+          type: 'create_node',
+          title: modA,
+          archetype: 'MECH',
+          status: 'Prototype',
+          engine: 'HTML5 / WebGL',
+          content:
+            '### Single-File Game Assignment\nParent: [[' +
+            topic +
+            ']]\n- Fixed-timestep 60 FPS loop\n- Keyboard impulse & scoring telemetry'
+        },
+        {
+          type: 'create_node',
+          title: modB,
+          archetype: 'SYS',
+          status: 'Planned',
+          engine: 'HTML5 / WebGL',
+          content:
+            '### State & Collision Specification\nLinked to [[' +
+            modA +
+            ']] and [[' +
+            topic +
+            ']].'
+        }
+      ]
+    };
   }
 
-  const startedAt = performance.now();
+  if (generatorKey === 'quiz_vocab') {
+    const modA = topic + ' — Trivia Gate Engine';
+    const modB = topic + ' — Vocab Term Deck';
+    return {
+      reply:
+        '### In-Game Quiz & Vocab Checkpoint System (' +
+        topic +
+        ')\n' +
+        'Embeds interactive dialogue trivia gates and term-matching checkpoints directly into the game loop:\n\n' +
+        '```javascript\n' +
+        'const VOCAB_GATES = [\n' +
+        '  { term: "Deterministic Tick", prompt: "Guarantees identical simulation steps across clients?", choices: ["Fixed Timestep", "Random Jitter"], answer: 0 },\n' +
+        '  { term: "Spatial Hash Grid", prompt: "Reduces broadphase collision checks from O(N^2) to?", choices: ["O(N)", "O(N!)"], answer: 0 }\n' +
+        '];\n' +
+        'export function evaluateGate(gateIdx, selectedIdx, playerState) {\n' +
+        '  const gate = VOCAB_GATES[gateIdx];\n' +
+        '  const passed = gate && gate.answer === selectedIdx;\n' +
+        '  if (passed) { playerState.unlockedGates.push(gate.term); playerState.xp += 100; }\n' +
+        '  return { passed, xp: playerState.xp };\n' +
+        '}\n' +
+        '```',
+      actions: [
+        {
+          type: 'create_node',
+          title: modA,
+          archetype: 'MECH',
+          status: 'Active',
+          engine: 'Custom / Web',
+          content:
+            '### Dialogue Trivia Gate Engine\nAnchored to [[' +
+            topic +
+            ']]. Pauses hazard timers while presenting term-matching checkpoints.'
+        },
+        {
+          type: 'create_node',
+          title: modB,
+          archetype: 'LAB',
+          status: 'Planned',
+          engine: 'Custom / Web',
+          content:
+            '### Domain Vocabulary Term Deck\nFeeds [[' +
+            modA +
+            ']] with structured definitions and distractor options.'
+        }
+      ]
+    };
+  }
+
+  if (generatorKey === 'procedural_3d_hardware') {
+    const modA = topic + ' — 3D PCB & Socket Mesh';
+    const modB = topic + ' — Simulated ALU & Logic Gates';
+    return {
+      reply:
+        '### Procedural 3D Hardware & Logic Gate Simulation (' +
+        topic +
+        ')\n' +
+        'Generates a procedural Three.js motherboard + CPU socket + live NAND/XOR gate simulator:\n\n' +
+        '```javascript\n' +
+        'import * as THREE from "three";\n' +
+        'export function buildMotherboardAssembly() {\n' +
+        '  const board = new THREE.Group();\n' +
+        '  const pcb = new THREE.Mesh(\n' +
+        '    new THREE.BoxGeometry(12, 0.25, 9),\n' +
+        '    new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.4, roughness: 0.5 })\n' +
+        '  );\n' +
+        '  const cpuDie = new THREE.Mesh(\n' +
+        '    new THREE.BoxGeometry(2.4, 0.35, 2.4),\n' +
+        '    new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x083344 })\n' +
+        '  );\n' +
+        '  cpuDie.position.set(-1.5, 0.3, -0.8);\n' +
+        '  board.add(pcb, cpuDie);\n' +
+        '  return board;\n' +
+        '}\n' +
+        'export const halfAdder = (a, b) => ({ sum: a ^ b, carry: a & b });\n' +
+        '```',
+      actions: [
+        {
+          type: 'create_node',
+          title: modA,
+          archetype: 'SYS',
+          status: 'Prototype',
+          engine: 'Three.js / GLSL',
+          content:
+            '### Procedural 3D Hardware Geometry\nParent: [[' +
+            topic +
+            ']]\n- PCB substrate, CPU heatspreader, DIMM slots, and PCIe lanes'
+        },
+        {
+          type: 'create_node',
+          title: modB,
+          archetype: 'LAB',
+          status: 'Active',
+          engine: 'Custom / Web',
+          content:
+            '### Simulated Logic Gates & ALU\nConnected to [[' +
+            modA +
+            ']]. Evaluates NAND, XOR, Half-Adder, and 4-bit register states.'
+        }
+      ]
+    };
+  }
+
+  if (generatorKey === 'ctf_crypto_lab') {
+    const modA = topic + ' — Cipher & XOR Forensics';
+    const modB = topic + ' — Packet & Log Inspection Lab';
+    return {
+      reply:
+        '### Educational CTF & Cryptography Lab (' +
+        topic +
+        ')\n' +
+        'Safe, self-contained classroom puzzles covering Caesar/XOR ciphers, Base64/Hex decoding, and log verification:\n\n' +
+        '```javascript\n' +
+        '// Challenge 1: Single-Byte XOR + Hex Forensics\n' +
+        'export function xorHexDecode(hexStr, keyByte) {\n' +
+        '  let out = "";\n' +
+        '  for (let i = 0; i < hexStr.length; i += 2) {\n' +
+        '    out += String.fromCharCode(parseInt(hexStr.slice(i, i + 2), 16) ^ keyByte);\n' +
+        '  }\n' +
+        '  return out;\n' +
+        '}\n' +
+        '// Sample Flag: xorHexDecode("616a70726d715961766b", 0x22) -> "CXRPOS{...}"\n' +
+        '```',
+      actions: [
+        {
+          type: 'create_node',
+          title: modA,
+          archetype: 'LAB',
+          status: 'Verified',
+          engine: 'Custom / Web',
+          content:
+            '### Classical Ciphers & Encoding Forensics\nParent: [[' +
+            topic +
+            ']]\n- Caesar rotation, XOR key recovery, Base64 & Hex inspection'
+        },
+        {
+          type: 'create_node',
+          title: modB,
+          archetype: 'QA',
+          status: 'Planned',
+          engine: 'Custom / Web',
+          content:
+            '### Packet & Telemetry Log Inspection\nLinked to [[' +
+            modA +
+            ']]. Students audit timestamps and verify public OSINT artifacts.'
+        }
+      ]
+    };
+  }
+
+  if (generatorKey === 'apps_script_lab') {
+    const modA = topic + ' — Code.gs Backend';
+    const modB = topic + ' — Index.html Classroom Portal';
+    return {
+      reply:
+        '### Google Apps Script Classroom Lab (' +
+        topic +
+        ')\n' +
+        'Ready-to-deploy `Code.gs` web app endpoint with Google Sheets telemetry logging:\n\n' +
+        '```javascript\n' +
+        '// Code.gs\n' +
+        'function doGet() {\n' +
+        '  return HtmlService.createHtmlOutputFromFile("Index")\n' +
+        '    .setTitle("CXRPOS Lab — ' +
+        topic.replace(/"/g, '') +
+        '");\n' +
+        '}\n' +
+        'function recordSubmission(studentEmail, artifactJson) {\n' +
+        '  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();\n' +
+        '  sheet.appendRow([new Date(), studentEmail, artifactJson]);\n' +
+        '  return { ok: true, timestamp: new Date().toISOString() };\n' +
+        '}\n' +
+        '```',
+      actions: [
+        {
+          type: 'create_node',
+          title: modA,
+          archetype: 'LAB',
+          status: 'Active',
+          engine: 'Google Apps Script',
+          content:
+            '### Code.gs Web App Controller\nParent: [[' +
+            topic +
+            ']]\n- `doGet()` HTML service + `SpreadsheetApp` submission logger'
+        },
+        {
+          type: 'create_node',
+          title: modB,
+          archetype: 'UI',
+          status: 'Planned',
+          engine: 'Google Apps Script',
+          content:
+            '### Index.html Student Submission View\nPairs with [[' + modA + ']].'
+        }
+      ]
+    };
+  }
+
+  if (generatorKey === 'rubric_starter_code') {
+    const modA = topic + ' — // TODO: Starter Template';
+    const modB = topic + ' — 100-Point Grading Rubric';
+    return {
+      reply:
+        '### Grading Rubric & Starter Code (' +
+        topic +
+        ')\n' +
+        'Scaffolded `// TODO:` implementation template and 100-point rubric:\n\n' +
+        '```javascript\n' +
+        'export function solveModule(inputState) {\n' +
+        '  // TODO 1 (25 pts): Validate input boundaries and initialize state\n' +
+        '  // TODO 2 (40 pts): Implement core deterministic update step\n' +
+        '  // TODO 3 (35 pts): Return normalized output telemetry object\n' +
+        '  throw new Error("Student implementation required");\n' +
+        '}\n' +
+        '```',
+      actions: [
+        {
+          type: 'create_node',
+          title: modA,
+          archetype: 'DOC',
+          status: 'Active',
+          engine: 'Custom / Web',
+          content:
+            '### Scaffolded Starter Code\nParent: [[' +
+            topic +
+            ']]\nContains structured `// TODO:` checkpoints with unit assertions.'
+        },
+        {
+          type: 'create_node',
+          title: modB,
+          archetype: 'QA',
+          status: 'Verified',
+          engine: 'Custom / Web',
+          content:
+            '### 100-Point Analytical Rubric\nEvaluates [[' +
+            modA +
+            ']]: Correctness (40), Edge-Case Safety (25), Complexity (20), Clarity (15).'
+        }
+      ]
+    };
+  }
+
+  const childTitle = topic + ' — Sub-Module';
+  return {
+    reply:
+      '### Architectural Expansion: ' +
+      topic +
+      '\n' +
+      'Synthesized a linked child specification for [[' +
+      topic +
+      ']] (`' +
+      arch +
+      '`). Enter a BYOK API key in Settings anytime to switch from built-in synthesis to live Claude, Gemini, OpenAI, or OpenRouter generation.',
+    actions: [
+      {
+        type: 'create_node',
+        title: childTitle,
+        archetype: arch,
+        status: 'Planned',
+        engine: activeNode?.engine || 'Custom / Web',
+        content:
+          '### ' +
+          childTitle +
+          '\nDerived from [[' +
+          topic +
+          ']]. Define interfaces, invariants, and test vectors.'
+      }
+    ]
+  };
+}
+
+function parseJsonActionsFromReply(rawText) {
+  const text = String(rawText || '');
+  const match = text.match(/```json-actions\s*([\s\S]*?)```/i);
+  if (!match) {
+    return { cleanReply: text, actions: [] };
+  }
+  const cleanReply = text.replace(match[0], '').trim();
+  try {
+    const parsed = JSON.parse(match[1].trim());
+    const actions = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed?.actions)
+      ? parsed.actions
+      : [];
+    return { cleanReply, actions };
+  } catch {
+    return { cleanReply, actions: [] };
+  }
+}
+
+export async function testAiConnection(aiConfig = {}) {
+  const provider = aiConfig.provider || 'anthropic';
+  const apiKey = String(aiConfig.apiKey || '').trim();
+  if (!apiKey) {
+    return { ok: true, message: 'Offline mode active (no key needed)' };
+  }
+
+  const preset = AI_PROVIDER_PRESETS[provider] || AI_PROVIDER_PRESETS.anthropic;
+  const model = String(aiConfig.model || preset.model).trim();
+  const baseUrl = String(aiConfig.baseUrl || preset.baseUrl).trim();
 
   if (provider === 'anthropic') {
     const res = await fetch(baseUrl, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
+        'content-type': 'application/json',
         'x-api-key': apiKey,
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true'
@@ -90,309 +472,170 @@ export async function testAiConnection(aiConfig) {
       body: JSON.stringify({
         model,
         max_tokens: 16,
-        messages: [{ role: 'user', content: 'Reply with OK.' }]
+        messages: [{ role: 'user', content: 'Reply OK' }]
       })
     });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data?.error?.message || 'Anthropic HTTP ' + res.status);
-    }
-  } else if (provider === 'gemini') {
-    const url = baseUrl.includes(':generateContent')
-      ? baseUrl
-      : '[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)' + encodeURIComponent(model) + ':generateContent';
-
-    const res = await fetch(url + '?key=' + encodeURIComponent(apiKey), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: 'Reply with OK.' }] }],
-        generationConfig: { maxOutputTokens: 16 }
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data?.error?.message || 'Gemini HTTP ' + res.status);
-    }
-  } else {
-    const headers = {
-      'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + apiKey
-    };
-    if (provider === 'openrouter') {
-      headers['HTTP-Referer'] = window.location.origin;
-      headers['X-Title'] = 'CXRPOS Spatial Studio';
-    }
-    const res = await fetch(baseUrl, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        model,
-        max_tokens: 16,
-        messages: [{ role: 'user', content: 'Reply with OK.' }]
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data?.error?.message || 'Provider HTTP ' + res.status);
-    }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return { ok: true, message: 'Claude connected' };
   }
 
-  const elapsedMs = Math.round(performance.now() - startedAt);
-  return { ok: true, provider: preset.label, model, elapsedMs };
+  if (provider === 'gemini') {
+    const url =
+      baseUrl.replace(/\/$/, '') +
+      '/' +
+      encodeURIComponent(model) +
+      ':generateContent?key=' +
+      encodeURIComponent(apiKey);
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: 'Reply OK' }] }]
+      })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return { ok: true, message: 'Gemini connected' };
+  }
+
+  const res = await fetch(baseUrl, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      Authorization: 'Bearer ' + apiKey
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 16,
+      messages: [{ role: 'user', content: 'Reply OK' }]
+    })
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return { ok: true, message: preset.label + ' connected' };
 }
 
 export async function queryAiCoDesigner({
   prompt,
   activeNode,
-  neighborNodes,
-  history,
-  aiConfig
-}) {
-  const provider = aiConfig?.provider || 'anthropic';
-  const preset = AI_PROVIDER_PRESETS[provider] || AI_PROVIDER_PRESETS.anthropic;
-  const model = (aiConfig?.model || preset.model).trim();
-  const baseUrl = (aiConfig?.baseUrl || preset.baseUrl).trim();
-  const apiKey = (aiConfig?.apiKey || '').trim();
-  const temperature = typeof aiConfig?.temperature === 'number' ? aiConfig.temperature : 0.65;
+  neighborNodes = [],
+  history = [],
+  aiConfig = {},
+  generatorType = ''
+} = {}) {
+  const genKey = detectGeneratorKey(prompt, generatorType);
+  const apiKey = String(aiConfig.apiKey || '').trim();
 
+  // If no BYOK key is configured yet, immediately run deterministic offline synthesis
   if (!apiKey) {
-    throw new Error(
-      'No API key configured. Open Settings -> BYOK AI Provider to add your Claude, Gemini, OpenAI, or OpenRouter key, or use "Copy for Claude / Gemini" in the top bar.'
-    );
+    return buildOfflineSynthesis(genKey, activeNode, neighborNodes);
   }
 
-  const contextLines = [];
-  if (activeNode) {
-    contextLines.push('=== FOCUSED SYSTEM NODE ===');
-    contextLines.push('Title: ' + activeNode.title);
-    contextLines.push('Archetype: ' + activeNode.archetype + ' | Status: ' + activeNode.status);
-    if (Array.isArray(activeNode.tags) && activeNode.tags.length > 0) {
-      contextLines.push('Tags: ' + activeNode.tags.join(', '));
-    }
-    contextLines.push('Content:\n' + (activeNode.content || '(empty)'));
-  }
+  const provider = aiConfig.provider || 'anthropic';
+  const preset = AI_PROVIDER_PRESETS[provider] || AI_PROVIDER_PRESETS.anthropic;
+  const model = String(aiConfig.model || preset.model).trim();
+  const baseUrl = String(aiConfig.baseUrl || preset.baseUrl).trim();
+  const temperature = Number.isFinite(Number(aiConfig.temperature))
+    ? Number(aiConfig.temperature)
+    : 0.65;
 
-  if (Array.isArray(neighborNodes) && neighborNodes.length > 0) {
-    contextLines.push('\n=== CONNECTED NEIGHBOR NODES ===');
-    neighborNodes.slice(0, 8).forEach((nb) => {
-      contextLines.push(
-        '- [[' + nb.title + ']] (' + nb.archetype + ', ' + nb.status + '): ' +
-        String(nb.content || '').slice(0, 260).replace(/\n+/g, ' ')
-      );
-    });
-  }
+  const directive = GENERATOR_DIRECTIVES[genKey]?.systemHint || '';
+  const systemPrompt =
+    'You are the CXRPOS Neural Architecture & Curriculum Co-Designer. ' +
+    'Active node: "' +
+    (activeNode?.title || 'Cxrpos Core') +
+    '" (Archetype: ' +
+    (activeNode?.archetype || 'SYS') +
+    '). ' +
+    (directive ? 'Task directive: ' + directive + ' ' : '') +
+    'Respond in concise Markdown. At the end of your reply, include a fenced ```json-actions block with JSON: ' +
+    '{"actions":[{"type":"create_node","title":"New Node Title","archetype":"SYS","status":"Planned","content":"Markdown body"}]}.';
 
-  const fullUserTurn = contextLines.join('\n') + '\n\n=== USER / EDUCATOR REQUEST ===\n' + prompt;
-  const recentHistory = Array.isArray(history) ? history.slice(-6) : [];
+  const recentMessages = (history || [])
+    .slice(-6)
+    .map((m) => ({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: String(m.content || '')
+    }));
+  recentMessages.push({ role: 'user', content: String(prompt || '') });
 
-  let rawModelOutput = '';
+  let rawReply = '';
 
   if (provider === 'anthropic') {
-    const messages = recentHistory.map((m) => ({
-      role: m.role === 'assistant' ? 'assistant' : 'user',
-      content: m.content
-    }));
-    messages.push({ role: 'user', content: fullUserTurn });
-
     const res = await fetch(baseUrl, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
+        'content-type': 'application/json',
         'x-api-key': apiKey,
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true'
       },
       body: JSON.stringify({
         model,
-        max_tokens: 2400,
+        max_tokens: 2048,
         temperature,
-        system: SYSTEM_INSTRUCTION,
-        messages
+        system: systemPrompt,
+        messages: recentMessages
       })
     });
-
-    const data = await res.json();
     if (!res.ok) {
-      throw new Error(data?.error?.message || 'Anthropic Claude HTTP ' + res.status);
+      throw new Error('Anthropic API error (' + res.status + ')');
     }
-    rawModelOutput = (data?.content || [])
-      .filter((blk) => blk.type === 'text')
-      .map((blk) => blk.text)
+    const data = await res.json();
+    rawReply = (data.content || [])
+      .map((part) => part.text || '')
       .join('\n');
   } else if (provider === 'gemini') {
-    const contents = recentHistory.map((m) => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content }]
-    }));
-    contents.push({ role: 'user', parts: [{ text: fullUserTurn }] });
-
-    const url = baseUrl.includes(':generateContent')
-      ? baseUrl
-      : '[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)' + encodeURIComponent(model) + ':generateContent';
-
-    const res = await fetch(url + '?key=' + encodeURIComponent(apiKey), {
+    const url =
+      baseUrl.replace(/\/$/, '') +
+      '/' +
+      encodeURIComponent(model) +
+      ':generateContent?key=' +
+      encodeURIComponent(apiKey);
+    const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-        contents,
-        generationConfig: { temperature, maxOutputTokens: 2400 }
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: recentMessages.map((m) => ({
+          role: m.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: m.content }]
+        })),
+        generationConfig: { temperature, maxOutputTokens: 2048 }
       })
     });
-
-    const data = await res.json();
     if (!res.ok) {
-      throw new Error(data?.error?.message || 'Google Gemini HTTP ' + res.status);
+      throw new Error('Gemini API error (' + res.status + ')');
     }
-    rawModelOutput =
-      data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n') || '';
+    const data = await res.json();
+    rawReply =
+      data.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text || '')
+        .join('\n') || '';
   } else {
-    const messages = [{ role: 'system', content: SYSTEM_INSTRUCTION }];
-    recentHistory.forEach((m) => {
-      messages.push({
-        role: m.role === 'assistant' ? 'assistant' : 'user',
-        content: m.content
-      });
-    });
-    messages.push({ role: 'user', content: fullUserTurn });
-
-    const headers = {
-      'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + apiKey
-    };
-    if (provider === 'openrouter') {
-      headers['HTTP-Referer'] = window.location.origin;
-      headers['X-Title'] = 'CXRPOS Spatial Studio';
-    }
-
     const res = await fetch(baseUrl, {
       method: 'POST',
-      headers,
+      headers: {
+        'content-type': 'application/json',
+        Authorization: 'Bearer ' + apiKey
+      },
       body: JSON.stringify({
         model,
         temperature,
-        max_tokens: 2400,
-        messages
+        max_tokens: 2048,
+        messages: [{ role: 'system', content: systemPrompt }, ...recentMessages]
       })
     });
-
-    const data = await res.json();
     if (!res.ok) {
-      throw new Error(data?.error?.message || 'AI Provider HTTP ' + res.status);
+      throw new Error(preset.label + ' API error (' + res.status + ')');
     }
-    rawModelOutput = data?.choices?.[0]?.message?.content || '';
+    const data = await res.json();
+    rawReply = data.choices?.[0]?.message?.content || '';
   }
 
-  return extractActions(rawModelOutput);
+  const parsed = parseJsonActionsFromReply(rawReply);
+  return {
+    reply: parsed.cleanReply || 'Synthesis complete.',
+    actions: parsed.actions
+  };
 }
 
-export function buildClaudeGeminiPromptFromDom() {
-  const titleEl = document.getElementById('studioTitleInput');
-  const metaEl = document.getElementById('studioNodeMeta');
-  const mdEl = document.getElementById('studioMarkdownInput');
-  const tagsEl = document.getElementById('studioTagsInput');
-  const engineEl = document.getElementById('studioEngineSelect');
-  const outChipsEl = document.getElementById('outgoingLinkChips');
-  const inChipsEl = document.getElementById('incomingLinkChips');
-
-  const title = (titleEl?.value || 'Cxrpos Core').trim();
-  const meta = (metaEl?.textContent || 'DEPTH 0 · SYS').trim();
-  const markdown = (mdEl?.value || '').trim();
-  const tags = (tagsEl?.value || '').trim();
-  const engine = (engineEl?.value || '').trim();
-
-  const outgoing = outChipsEl
-    ? Array.from(outChipsEl.querySelectorAll('.synapse-pill'))
-        .map((el) => '[[' + el.textContent.trim() + ']]')
-        .filter(Boolean)
-    : [];
-
-  const incoming = inChipsEl
-    ? Array.from(inChipsEl.querySelectorAll('.synapse-pill'))
-        .map((el) => '[[' + el.textContent.trim() + ']]')
-        .filter(Boolean)
-    : [];
-
-  const lines = [
-    '# CXRPOS Architectural Branch Context',
-    '',
-    '## Active System Node: ' + title,
-    '- **Classification:** ' + meta,
-    engine ? '- **Target Engine / Stack:** ' + engine : null,
-    tags ? '- **Tags:** ' + tags : null,
-    outgoing.length > 0 ? '- **Outgoing Dependencies:** ' + outgoing.join(', ') : '- **Outgoing Dependencies:** None',
-    incoming.length > 0 ? '- **Incoming Backlinks:** ' + incoming.join(', ') : '- **Incoming Backlinks:** None',
-    '',
-    '## Node Specification & Code Contracts',
-    markdown || '(No markdown specification written yet for this node.)',
-    '',
-    '---',
-    '### Instructions for Claude / Gemini',
-    'Use the CXRPOS architectural node specification and [[WikiLinks]] above as ground truth. Help me extend this system, generate clean production code (HTML5/JS/Canvas, C++, or Google Apps Script), or scaffold a student coding lab with a grading rubric.'
-  ].filter((line) => line !== null);
-
-  return lines.join('\n');
-}
-
-function bindEducatorBridgeControls() {
-  const copyBtn = document.getElementById('btnCopyForClaudeGemini');
-  if (copyBtn && !copyBtn.dataset.boundClaudeGemini) {
-    copyBtn.dataset.boundClaudeGemini = '1';
-    copyBtn.addEventListener('click', () => {
-      const promptText = buildClaudeGeminiPromptFromDom();
-      navigator.clipboard.writeText(promptText).then(() => {
-        const toast = document.getElementById('toastBanner');
-        if (toast) {
-          toast.textContent = 'Copied branch prompt for Claude / Gemini';
-          toast.classList.add('show');
-          clearTimeout(toast._claudeTimer);
-          toast._claudeTimer = setTimeout(() => toast.classList.remove('show'), 2500);
-        }
-      });
-    });
-  }
-
-  const testBtn = document.getElementById('btnTestAiConnection');
-  if (testBtn && !testBtn.dataset.boundTestConn) {
-    testBtn.dataset.boundTestConn = '1';
-    testBtn.addEventListener('click', async () => {
-      const statusEl = document.getElementById('aiTestStatus');
-      const provider = document.getElementById('setAiProvider')?.value || 'anthropic';
-      const model = document.getElementById('setAiModel')?.value || '';
-      const apiKey = document.getElementById('setAiKey')?.value || '';
-      const baseUrl = document.getElementById('setAiEndpoint')?.value || '';
-
-      testBtn.disabled = true;
-      testBtn.textContent = 'Testing...';
-      if (statusEl) {
-        statusEl.textContent = 'Testing direct TLS handshake...';
-        statusEl.style.color = '#ffffff';
-      }
-
-      try {
-        const res = await testAiConnection({ provider, model, apiKey, baseUrl });
-        if (statusEl) {
-          statusEl.textContent = 'Verified: ' + res.provider + ' (' + res.elapsedMs + 'ms)';
-          statusEl.style.color = '#ffffff';
-        }
-      } catch (err) {
-        if (statusEl) {
-          statusEl.textContent = 'Failed: ' + (err?.message || 'Connection error');
-          statusEl.style.color = '#a1a1aa';
-        }
-      } finally {
-        testBtn.disabled = false;
-        testBtn.textContent = 'Test Connection';
-      }
-    });
-  }
-}
-
-if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', bindEducatorBridgeControls);
-  } else {
-    bindEducatorBridgeControls();
-  }
-}
+export default queryAiCoDesigner;
