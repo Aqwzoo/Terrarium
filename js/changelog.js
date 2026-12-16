@@ -1,5 +1,15 @@
 export const UPDATE_LOGS = [
   {
+    version: 'v1.0.3',
+    date: '2026-12-15',
+    title: '6-Trunk Dendritic Renderer, Manual-Only Pinning & Educator Bridge',
+    changes: [
+      'Upgraded 2D canvas to a pure #000000 pitch-black void with an ultra-subtle micro-dot grid and a 6-trunk bioluminescent dendritic nerve-tree (NW Violet, NE Indigo, W Rose, SW Emerald, S Cyan, SE Amber) tapering to glowing capillaries with additive photon flow.',
+      'Enforced manual-only node pinning so dragging moves nodes temporarily and releases smoothly on mouseup, while zoom-responsive label fading eliminates overlapping text.',
+      'Added 1-click "Copy for Claude / Gemini" top-bar export, direct Anthropic Claude & Google Gemini BYOK presets with "Test Connection", and 4 educator assignment, starter code, Google Apps Script lab, and rubric generators.'
+    ]
+  },
+  {
     version: 'v1.0.2',
     date: '2026-12-15',
     title: 'White-on-Black Engineering HUD & Security Hardening',
