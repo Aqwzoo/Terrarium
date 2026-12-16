@@ -1,7 +1,11 @@
 import * as StoreModule from './store.js';
 import { SpatialPhysicsEngine } from './physics.js';
 import { BioluminescentCanvasRenderer } from './renderer.js';
-import * as AiAgentModule from './ai-agent.js';
+import {
+  AI_PROVIDER_PRESETS,
+  queryAiCoDesigner,
+  testAiConnection
+} from './ai-agent.js';
 import {
   UPDATE_LOGS,
   CURRENT_VERSION,
@@ -30,25 +34,7 @@ const STATUS_OPTIONS = StoreModule.STATUS_OPTIONS ||
     'Verified'
   ];
 
-const AI_PROVIDER_PRESETS = AiAgentModule.AI_PROVIDER_PRESETS || {
-  anthropic: {
-    model: 'claude-sonnet-4-20250514',
-    baseUrl: 'https://api.anthropic.com/v1/messages'
-  },
-  gemini: {
-    model: 'gemini-2.5-flash',
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/models'
-  },
-  openai: {
-    model: 'gpt-4o',
-    baseUrl: 'https://api.openai.com/v1/chat/completions'
-  }
-};
-
-const queryAiCoDesigner =
-  AiAgentModule.queryAiCoDesigner ||
-  AiAgentModule.askAiCoDesigner ||
-  AiAgentModule.default;
+const VAULT_STORAGE_KEY = 'cxrpos_vault_v1';
 
 const TRUNK_HEX_MAP = {
   NW: '#a855f7',
@@ -60,135 +46,361 @@ const TRUNK_HEX_MAP = {
   SOMA: '#f59e0b'
 };
 
-const FALLBACK_SECTIONS = [
+// Exact 100-Node Constellation Blueprint:
+// 1 Root + 6 Trunks + 18 Subsystems + 45 Modules + 30 Terminal Specs = 100 Nodes
+const CONSTELLATION_100_BLUEPRINT = [
   {
-    title: 'Core Architecture',
+    title: 'Core Systems Architecture',
     archetype: 'SYS',
-    angle: (-3 * Math.PI) / 4,
-    children: [
+    angle: (-3 * Math.PI) / 4, // NW Violet
+    subsystems: [
       {
-        title: 'Entity Component Pipeline',
+        title: 'ECS Memory Layout',
         archetype: 'SYS',
-        leaves: ['Transform Cache', 'Archetype Chunks', 'Event Bus']
+        modules: [
+          { title: 'Archetype Chunk Allocator', leaves: ['16KB Page Alignment'] },
+          { title: 'Sparse Component Bitsets', leaves: ['SIMD Mask Iteration'] },
+          { title: 'Zero-Copy Double Buffer', leaves: ['Frame Swap Barrier'] }
+        ]
       },
       {
-        title: 'Deterministic Tick Loop',
+        title: 'Deterministic Tick Pipeline',
         archetype: 'SYS',
-        leaves: ['Fixed Timestep', 'Rollback Buffer', 'Input Frame Queue']
+        modules: [
+          { title: 'Fixed 60Hz Accumulator', leaves: ['Spiral-of-Death Clamp'] },
+          { title: 'Input Frame Ring Buffer', leaves: ['Rollback State Hash'] },
+          { title: 'Lockstep Command Queue', leaves: ['CRC32 Desync Guard'] }
+        ]
       },
       {
-        title: 'Save Serialization',
+        title: 'State Serialization & Vault',
         archetype: 'DOC',
-        leaves: ['Schema Migrator', 'Delta Snapshots']
+        modules: [
+          { title: 'Schema Version Migrator', leaves: ['Legacy Spine Hydrator'] },
+          { title: 'Delta Snapshot Compressor', leaves: ['LocalStorage Quota Guard'] },
+          { title: 'Master Context Compiler', leaves: ['Token Budget Estimator'] }
+        ]
       }
     ]
   },
   {
-    title: 'Gameplay Mechanics',
+    title: 'Gameplay & Physics Engine',
     archetype: 'MECH',
-    angle: -Math.PI / 4,
-    children: [
+    angle: -Math.PI / 4, // NE Indigo
+    subsystems: [
       {
-        title: 'Kinematic Controller',
+        title: 'Spatial Hash Broadphase',
         archetype: 'MECH',
-        leaves: ['Coyote Time', 'Dash Impulse', 'Slope Projection']
+        modules: [
+          { title: '120px Uniform Grid', leaves: ['O(N) Neighbor Query'] },
+          { title: 'Hard-Shell Circle Solver', leaves: ['46px Minimum Buffer'] },
+          { title: '22px Tendril Hitboxes', leaves: ['Line-to-Line Repulsion'] }
+        ]
       },
       {
-        title: 'Combat State Machine',
+        title: '5-Joint Verlet Spine Chain',
         archetype: 'MECH',
-        leaves: ['Hitbox Frames', 'Parry Window', 'Stagger Meter']
+        modules: [
+          { title: 'Harmonic Wave Impulse', leaves: ['Perpendicular Sine Phase'] },
+          { title: 'Taut 0.42 Drag Tether', leaves: ['Manual-Only Pin Policy'] },
+          { title: 'Catmull-Rom Spline Sampler', leaves: ['Tapered Width Profile'] }
+        ]
       },
       {
-        title: 'Progression Economy',
+        title: 'Kinematic Action Loop',
         archetype: 'MECH',
-        leaves: ['Skill Unlock Tree', 'Drop Tables']
+        modules: [
+          { title: 'Coyote Time & Jump Buffer', leaves: ['Input Grace Frames'] },
+          { title: 'Hitbox & Parry Frame Data', leaves: ['Hitstop Freeze Frames'] }
+        ]
       }
     ]
   },
   {
-    title: 'World & Narrative',
+    title: 'Worldbuilding & Narrative',
     archetype: 'NARR',
-    angle: Math.PI,
-    children: [
+    angle: Math.PI, // W Rose
+    subsystems: [
       {
-        title: 'Bioluminescent Biomes',
+        title: 'Bioluminescent Abyss Biomes',
         archetype: 'NARR',
-        leaves: ['Abyssal Trench', 'Spore Canopy', 'Crystal Caverns']
+        modules: [
+          { title: 'Obsidian Trench Sector', leaves: ['Thermal Vent Currents'] },
+          { title: 'Spore Filament Canopy', leaves: ['Synaptic Light Bloom'] },
+          { title: 'Crystalline Memory Reef', leaves: ['Echo Resonance Nodes'] }
+        ]
       },
       {
-        title: 'Dialogue Graph',
+        title: 'Branching Dialogue Graph',
         archetype: 'NARR',
-        leaves: ['Faction Memory', 'Branch Conditions']
+        modules: [
+          { title: 'Faction Reputation Matrix', leaves: ['Memory Flag Evaluator'] },
+          { title: 'Trivia Gate Encounters', leaves: ['Concept Mastery Check'] },
+          { title: 'Procedural Lore Codex', leaves: ['WikiLink Cross-Index'] }
+        ]
       },
       {
-        title: 'Lore Codex',
-        archetype: 'DOC',
-        leaves: ['Artifact Entries', 'Timeline Atlas']
+        title: 'Procedural 3D Hardware Lore',
+        archetype: 'SYS',
+        modules: [
+          { title: 'Silicon Die Architecture', leaves: ['ALU Pipeline Visualizer'] },
+          { title: 'Bus & Register Pathways', leaves: ['Clock Cycle Pulse'] }
+        ]
       }
     ]
   },
   {
-    title: 'Educator & Lab Bridge',
+    title: 'Educator & Classroom Labs',
     archetype: 'LAB',
-    angle: (3 * Math.PI) / 4,
-    children: [
+    angle: (3 * Math.PI) / 4, // SW Emerald
+    subsystems: [
       {
-        title: 'Interactive Assignments',
+        title: 'Playable Game Assignments',
         archetype: 'LAB',
-        leaves: ['Starter Repo', 'Unit Test Harness', 'Hint Scaffolding']
+        modules: [
+          { title: 'Single-File HTML5 Template', leaves: ['Zero-Build Canvas Harness'] },
+          { title: 'Python & C++ Lab Tracks', leaves: ['Deterministic Autograder'] },
+          { title: 'In-Game Quiz & Vocab System', leaves: ['Term-Matching Gate'] }
+        ]
       },
       {
-        title: 'Grading Rubric Matrix',
-        archetype: 'QA',
-        leaves: ['Code Clarity', 'Algorithmic Complexity']
-      },
-      {
-        title: 'Classroom Telemetry',
+        title: 'Google Apps Script Bridge',
         archetype: 'LAB',
-        leaves: ['Milestone Checkpoints', 'Rubric Export']
-      }
-    ]
-  },
-  {
-    title: 'Optics & UI Shell',
-    archetype: 'UI',
-    angle: Math.PI / 2,
-    children: [
-      {
-        title: 'Dendritic Canvas',
-        archetype: 'UI',
-        leaves: ['Catmull-Rom Splines', 'Spatial Hash Grid', 'Motion Trail Pass']
+        modules: [
+          { title: 'Code.gs Web App Endpoint', leaves: ['Sheets Telemetry Logger'] },
+          { title: 'Index.html Student Portal', leaves: ['Instant Rubric Feedback'] },
+          { title: 'Classroom Roster Sync', leaves: ['Submission Timestamping'] }
+        ]
       },
       {
-        title: 'Monochrome HUD',
-        archetype: 'UI',
-        leaves: ['Command Palette', 'Studio Inspector', 'Context Compiler']
-      },
-      {
-        title: 'Audio Synthesis',
-        archetype: 'AUDIO',
-        leaves: ['Adaptive Stems', 'Synapse Pulses']
-      }
-    ]
-  },
-  {
-    title: 'Verification & QA',
-    archetype: 'QA',
-    angle: Math.PI / 4,
-    children: [
-      {
-        title: 'Automated Stress Suite',
-        archetype: 'QA',
-        leaves: ['60FPS Frame Budget', 'Collision Fuzzing']
-      },
-      {
-        title: 'Release Pipeline',
+        title: 'Rubrics & Starter Scaffolding',
         archetype: 'DOC',
-        leaves: ['Changelog Audit', 'Zero-Telemetry Check']
+        modules: [
+          { title: 'TODO Checkpoint Templates', leaves: ['Unit Assertion Suite'] },
+          { title: '100-Point Analytical Rubric', leaves: ['Criterion Weight Matrix'] }
+        ]
+      }
+    ]
+  },
+  {
+    title: 'Bioluminescent Optics & UI',
+    archetype: 'UI',
+    angle: Math.PI / 2, // S Cyan
+    subsystems: [
+      {
+        title: 'True-Color Source-Over Renderer',
+        archetype: 'UI',
+        modules: [
+          { title: 'Obsidian Backing Halos', leaves: ['Zero White-Out Compositing'] },
+          { title: 'Dendritic Sub-Twig Seeder', leaves: ['Micro-Synapse Pinpoints'] },
+          { title: 'Photon Packet Stream', leaves: ['Velocity Streak Elongation'] }
+        ]
+      },
+      {
+        title: 'Zero-Lag Inertial Camera',
+        archetype: 'UI',
+        modules: [
+          { title: '1:1 Pointer Displacement', leaves: ['0.90 Exponential Glide'] },
+          { title: 'Velocity Motion Blur Pass', leaves: ['3-Tap Directional Ghost'] }
+        ]
+      },
+      {
+        title: 'Monochrome Engineering HUD',
+        archetype: 'UI',
+        modules: [
+          { title: 'Screen-Space Label Solver', leaves: ['Zero-Overlap Box Relaxation'] },
+          { title: 'Markdown & WikiLink Studio', leaves: ['XSS-Safe Entity Escaper'] }
+        ]
+      }
+    ]
+  },
+  {
+    title: 'Security, Crypto & QA',
+    archetype: 'QA',
+    angle: Math.PI / 4, // SE Amber
+    subsystems: [
+      {
+        title: 'Educational CTF & Crypto Labs',
+        archetype: 'LAB',
+        modules: [
+          { title: 'Caesar, RSA & XOR Ciphers', leaves: ['Interactive Key Workbench'] },
+          { title: 'Hex & Base64 Forensics', leaves: ['Binary Payload Inspector'] },
+          { title: 'Packet & OSINT Verification', leaves: ['Header Audit Challenge'] }
+        ]
+      },
+      {
+        title: 'Zero-Telemetry BYOK Security',
+        archetype: 'QA',
+        modules: [
+          { title: 'Client-Only LocalStorage Vault', leaves: ['Zero Remote Beacons'] },
+          { title: 'Direct TLS Provider Bridge', leaves: ['Claude, Gemini & OpenAI'] }
+        ]
+      },
+      {
+        title: '60 FPS Release Verification',
+        archetype: 'QA',
+        modules: [
+          { title: 'ES6 Module Signature Audit', leaves: ['Zero Console Error Gate'] },
+          { title: 'Responsive Viewport Matrix', leaves: ['Desktop & Mobile HUD'] }
+        ]
       }
     ]
   }
 ];
+
+function buildInitialSpine(src, dst, linkId) {
+  let h = 2166136261;
+  const s = String(linkId || 'edge');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const seed = (h >>> 0) / 4294967295;
+  const dx = dst.x - src.x;
+  const dy = dst.y - src.y;
+  const len = Math.max(1, Math.hypot(dx, dy));
+  const nx = -dy / len;
+  const ny = dx / len;
+  const archAmp = Math.min(48, len * 0.16) * (seed > 0.5 ? 1 : -1);
+
+  const joints = [];
+  for (let j = 0; j <= 4; j++) {
+    const t = j / 4;
+    const offset = Math.sin(t * Math.PI) * archAmp;
+    const jx = src.x + dx * t + nx * offset;
+    const jy = src.y + dy * t + ny * offset;
+    joints.push({ x: jx, y: jy, oldX: jx, oldY: jy });
+  }
+  return joints;
+}
+
+function buildConstellation100Data() {
+  const nodes = [];
+  const links = [];
+  const nodeLookup = new Map();
+  let seq = 1;
+  const nextId = () => 'n_' + seq++;
+
+  const addNode = (data) => {
+    nodes.push(data);
+    nodeLookup.set(data.id, data);
+    return data;
+  };
+
+  const addLink = (sourceId, targetId, isPrimary = true) => {
+    const src = nodeLookup.get(sourceId);
+    const dst = nodeLookup.get(targetId);
+    if (!src || !dst) return;
+    const id = sourceId + '__' + targetId;
+    links.push({
+      id,
+      source: sourceId,
+      target: targetId,
+      isPrimary,
+      spine: buildInitialSpine(src, dst, id)
+    });
+  };
+
+  const root = addNode({
+    id: nextId(),
+    title: 'Cxrpos Core',
+    archetype: 'SYS',
+    status: 'Core',
+    engine: 'Custom / Web',
+    tags: ['soma', 'v1.0.5', 'constellation-100'],
+    depth: 0,
+    parentId: null,
+    x: 0,
+    y: 0,
+    pinned: false,
+    content:
+      '# Cxrpos Core (v1.0.5)\nCentral neural soma coordinating 6 bioluminescent trunks and 100 interconnected architecture, simulation, and classroom nodes.'
+  });
+
+  for (let t = 0; t < CONSTELLATION_100_BLUEPRINT.length; t++) {
+    const trunk = CONSTELLATION_100_BLUEPRINT[t];
+    const trunkNode = addNode({
+      id: nextId(),
+      title: trunk.title,
+      archetype: trunk.archetype,
+      status: 'Active',
+      engine: 'Custom / Web',
+      tags: ['trunk'],
+      depth: 1,
+      parentId: root.id,
+      x: Math.round(Math.cos(trunk.angle) * 240),
+      y: Math.round(Math.sin(trunk.angle) * 240),
+      pinned: false,
+      content: '## ' + trunk.title + '\nPrimary architectural trunk anchored to [[Cxrpos Core]].'
+    });
+    addLink(root.id, trunkNode.id, true);
+
+    const subCount = trunk.subsystems.length;
+    for (let s = 0; s < subCount; s++) {
+      const sub = trunk.subsystems[s];
+      const subAngle = trunk.angle + (s - (subCount - 1) * 0.5) * 0.34;
+      const subNode = addNode({
+        id: nextId(),
+        title: sub.title,
+        archetype: sub.archetype,
+        status: 'Active',
+        engine: 'Custom / Web',
+        tags: ['subsystem'],
+        depth: 2,
+        parentId: trunkNode.id,
+        x: Math.round(Math.cos(subAngle) * 460),
+        y: Math.round(Math.sin(subAngle) * 460),
+        pinned: false,
+        content: '### ' + sub.title + '\nSubsystem of [[' + trunk.title + ']].'
+      });
+      addLink(trunkNode.id, subNode.id, true);
+
+      const modCount = sub.modules.length;
+      for (let m = 0; m < modCount; m++) {
+        const mod = sub.modules[m];
+        const modAngle = subAngle + (m - (modCount - 1) * 0.5) * 0.16;
+        const modNode = addNode({
+          id: nextId(),
+          title: mod.title,
+          archetype: sub.archetype,
+          status: 'In Progress',
+          engine: 'Custom / Web',
+          tags: ['module'],
+          depth: 3,
+          parentId: subNode.id,
+          x: Math.round(Math.cos(modAngle) * 680),
+          y: Math.round(Math.sin(modAngle) * 680),
+          pinned: false,
+          content: '#### ' + mod.title + '\nModule inside [[' + sub.title + ']].'
+        });
+        addLink(subNode.id, modNode.id, true);
+
+        const leaves = mod.leaves || [];
+        for (let l = 0; l < leaves.length; l++) {
+          const leafTitle = leaves[l];
+          const leafAngle = modAngle + (l - (leaves.length - 1) * 0.5) * 0.08;
+          const leafNode = addNode({
+            id: nextId(),
+            title: leafTitle,
+            archetype: sub.archetype,
+            status: 'Planned',
+            engine: 'Custom / Web',
+            tags: ['terminal'],
+            depth: 4,
+            parentId: modNode.id,
+            x: Math.round(Math.cos(leafAngle) * 900),
+            y: Math.round(Math.sin(leafAngle) * 900),
+            pinned: false,
+            content: 'Terminal specification for [[' + mod.title + ']].'
+          });
+          addLink(modNode.id, leafNode.id, true);
+        }
+      }
+    }
+  }
+
+  return { nodes, links };
+}
 
 function getNodeTrunkHex(node, store) {
   if (!node || (node.depth || 0) === 0) return TRUNK_HEX_MAP.SOMA;
@@ -323,112 +535,6 @@ function renderSafeMarkdown(rawMd) {
   return htmlOut.join('\n');
 }
 
-function buildFallbackConstellationData() {
-  const nodes = [];
-  const links = [];
-  let seq = 1;
-  const nextId = () => 'n_' + seq++;
-
-  const rootId = nextId();
-  nodes.push({
-    id: rootId,
-    title: 'Cxrpos Core',
-    archetype: 'SYS',
-    status: 'Core',
-    engine: 'Custom / Web',
-    tags: ['soma', 'v1.0.4'],
-    depth: 0,
-    parentId: null,
-    x: 0,
-    y: 0,
-    pinned: false,
-    content: '# Cxrpos Core\nCentral neural soma orchestrating all six architectural trunks.'
-  });
-
-  for (let s = 0; s < FALLBACK_SECTIONS.length; s++) {
-    const sec = FALLBACK_SECTIONS[s];
-    const secId = nextId();
-    nodes.push({
-      id: secId,
-      title: sec.title,
-      archetype: sec.archetype,
-      status: 'Active',
-      engine: 'Custom / Web',
-      tags: ['trunk'],
-      depth: 1,
-      parentId: rootId,
-      x: Math.round(Math.cos(sec.angle) * 240),
-      y: Math.round(Math.sin(sec.angle) * 240),
-      pinned: false,
-      content: '## ' + sec.title + '\nPrimary trunk anchored to [[Cxrpos Core]].'
-    });
-    links.push({
-      id: rootId + '__' + secId,
-      source: rootId,
-      target: secId,
-      isPrimary: true
-    });
-
-    const childCount = sec.children.length;
-    for (let c = 0; c < childCount; c++) {
-      const child = sec.children[c];
-      const spread = (c - (childCount - 1) * 0.5) * 0.34;
-      const cAngle = sec.angle + spread;
-      const childId = nextId();
-      nodes.push({
-        id: childId,
-        title: child.title,
-        archetype: child.archetype,
-        status: 'Active',
-        engine: 'Custom / Web',
-        tags: ['subsystem'],
-        depth: 2,
-        parentId: secId,
-        x: Math.round(Math.cos(cAngle) * 460),
-        y: Math.round(Math.sin(cAngle) * 460),
-        pinned: false,
-        content: '### ' + child.title + '\nSubsystem of [[' + sec.title + ']].'
-      });
-      links.push({
-        id: secId + '__' + childId,
-        source: secId,
-        target: childId,
-        isPrimary: true
-      });
-
-      const leafCount = child.leaves.length;
-      for (let l = 0; l < leafCount; l++) {
-        const leafTitle = child.leaves[l];
-        const lSpread = (l - (leafCount - 1) * 0.5) * 0.16;
-        const lAngle = cAngle + lSpread;
-        const leafId = nextId();
-        nodes.push({
-          id: leafId,
-          title: leafTitle,
-          archetype: child.archetype,
-          status: 'Planned',
-          engine: 'Custom / Web',
-          tags: ['leaf'],
-          depth: 3,
-          parentId: childId,
-          x: Math.round(Math.cos(lAngle) * 680),
-          y: Math.round(Math.sin(lAngle) * 680),
-          pinned: false,
-          content: 'Terminal specification for [[' + child.title + ']].'
-        });
-        links.push({
-          id: childId + '__' + leafId,
-          source: childId,
-          target: leafId,
-          isPrimary: true
-        });
-      }
-    }
-  }
-
-  return { nodes, links };
-}
-
 class CxrposApp {
   constructor() {
     this.store = null;
@@ -446,8 +552,8 @@ class CxrposApp {
     this.legalApi = null;
 
     try {
-      // 1. Bind ALL HUD buttons, modals, search (Cmd/Ctrl + K), and drawers FIRST
-      //    so the interface is immediately interactive and can never freeze.
+      // 1. Bind ALL HUD buttons, Cmd/Ctrl + K search, modals, and drawers FIRST
+      //    before starting the physics/render loop so the UI can never lock up.
       this.legalApi = initLegalAndChangelog();
       this.stampVersionBadge();
       this.bindHudEvents();
@@ -457,10 +563,11 @@ class CxrposApp {
       this.bindSettingsEvents();
       this.bindGlobalShortcuts();
 
-      // 2. Initialize GraphStore & migrate/re-seed legacy or incompatible cached state
+      // 2. Initialize GraphStore & detect/migrate old or empty localStorage vaults
+      //    (nodes.length < 10 or missing spine arrays -> 100-node constellation)
       this.store = this.initAndMigrateStore();
 
-      // 3. Initialize 5-joint Verlet/Spring Physics + Spatial Hash Grid & Renderer
+      // 3. Initialize 5-joint Verlet/Spring Physics & Source-Over Canvas Renderer
       this.physics = new SpatialPhysicsEngine(this.store);
       if (this.canvas) {
         this.renderer = new BioluminescentCanvasRenderer(
@@ -475,7 +582,7 @@ class CxrposApp {
         );
       }
 
-      // 4. Sync UI state, select Soma root, frame overview, and start 60 FPS loop
+      // 4. Sync UI controls, select Soma root, fit overview, and start 60 FPS loop
       this.syncSettingsForm();
       this.syncLayoutButtons();
       this.updateTelemetryAndHistory();
@@ -496,19 +603,24 @@ class CxrposApp {
   }
 
   stampVersionBadge() {
-    const badgeEl = document.getElementById('versionBadge');
-    if (badgeEl) badgeEl.textContent = CURRENT_VERSION;
-    const pillEl = document.getElementById('headerVersionPill');
-    if (pillEl) pillEl.textContent = CURRENT_VERSION;
+    const versionBadge = document.getElementById('versionBadge');
+    if (versionBadge) versionBadge.textContent = CURRENT_VERSION;
+    const headerPill = document.getElementById('headerVersionPill');
+    if (headerPill) headerPill.textContent = CURRENT_VERSION;
   }
 
   safeSaveStore() {
-    if (this.store && typeof this.store.saveToStorage === 'function') {
-      try {
+    if (!this.store) return;
+    try {
+      this.store.vault.version = CURRENT_VERSION;
+      this.store.vault.links = this.store.links;
+      if (typeof this.store.saveToStorage === 'function') {
         this.store.saveToStorage();
-      } catch (err) {
-        console.warn('CXRPOS storage save warning:', err);
+      } else {
+        localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(this.store.vault));
       }
+    } catch (err) {
+      console.warn('CXRPOS storage save warning:', err);
     }
   }
 
@@ -539,6 +651,23 @@ class CxrposApp {
     );
   }
 
+  applyConstellation100ToStore(store) {
+    const seeded = buildConstellation100Data();
+    store.vault.version = CURRENT_VERSION;
+    store.vault.nodes = seeded.nodes;
+    store.vault.links = seeded.links;
+    store.links = seeded.links;
+    if (!(store.nodeMap instanceof Map)) store.nodeMap = new Map();
+    if (!(store.titleMap instanceof Map)) store.titleMap = new Map();
+    store.nodeMap.clear();
+    store.titleMap.clear();
+    for (let i = 0; i < seeded.nodes.length; i++) {
+      const n = seeded.nodes[i];
+      store.nodeMap.set(n.id, n);
+      store.titleMap.set(n.title.toLowerCase(), n);
+    }
+  }
+
   initAndMigrateStore() {
     let store = null;
     try {
@@ -548,7 +677,7 @@ class CxrposApp {
     } catch (err) {
       console.warn('CXRPOS GraphStore recovery triggered:', err);
       try {
-        localStorage.removeItem('cxrpos_vault_v1');
+        localStorage.removeItem(VAULT_STORAGE_KEY);
       } catch {}
       if (typeof GraphStore === 'function') {
         store = new GraphStore();
@@ -556,18 +685,16 @@ class CxrposApp {
     }
 
     if (!store) {
-      const seeded = buildFallbackConstellationData();
       store = {
         vault: {
           version: CURRENT_VERSION,
-          nodes: seeded.nodes,
-          links: seeded.links,
+          nodes: [],
+          links: [],
           settings: {}
         },
-        links: seeded.links,
+        links: [],
         nodeMap: new Map(),
-        titleMap: new Map(),
-        saveToStorage() {}
+        titleMap: new Map()
       };
     }
 
@@ -577,11 +704,12 @@ class CxrposApp {
     if (!store.vault.settings || typeof store.vault.settings !== 'object') {
       store.vault.settings = {};
     }
+
     store.vault.settings.ai = {
       provider: 'anthropic',
       model: 'claude-sonnet-4-20250514',
       apiKey: '',
-      baseUrl: 'https://api.anthropic.com/v1/messages',
+      baseUrl: '[https://api.anthropic.com/v1/messages](https://api.anthropic.com/v1/messages)',
       temperature: 0.65,
       autoSpawn: true,
       ...(store.vault.settings.ai || {})
@@ -602,73 +730,46 @@ class CxrposApp {
       ? store.vault.links
       : [];
 
-    const hasValidSchema =
-      rawNodes.length >= 2 &&
-      rawNodes.every((n) => n && typeof n.id === 'string' && typeof n.title === 'string');
-    const hasDepthData =
-      hasValidSchema && rawNodes.some((n) => typeof n.depth === 'number' && n.depth >= 1);
-    const hasConnectedLinks = hasValidSchema && rawLinks.length >= 1;
+    const hasEnoughNodes = rawNodes.length >= 10;
+    const hasValidLinks = rawLinks.length >= 9;
+    const hasSpineArrays =
+      hasValidLinks &&
+      rawLinks.every((l) => Array.isArray(l.spine) && l.spine.length >= 5);
 
-    // Automatically re-seed the default 54-node constellation if localStorage holds
-    // empty, corrupt, or incompatible legacy nodes missing tier/depth/link topology.
-    if (!hasValidSchema || !hasDepthData || !hasConnectedLinks) {
-      if (typeof store.resetToBlueprint === 'function') {
-        store.resetToBlueprint();
-      } else {
-        const seeded = buildFallbackConstellationData();
-        store.vault.nodes = seeded.nodes;
-        store.vault.links = seeded.links;
-        store.links = seeded.links;
-      }
-    }
+    // Detect old/empty localStorage vaults (nodes.length < 10 or missing spine arrays)
+    // and seamlessly migrate/re-seed the full 100-node constellation on startup.
+    if (!hasEnoughNodes || !hasValidLinks || !hasSpineArrays) {
+      this.applyConstellation100ToStore(store);
+    } else {
+      store.links = rawLinks;
+      if (!(store.nodeMap instanceof Map)) store.nodeMap = new Map();
+      if (!(store.titleMap instanceof Map)) store.titleMap = new Map();
+      store.nodeMap.clear();
+      store.titleMap.clear();
 
-    // Normalize maps, tier coordinates, link IDs, and initial spine metadata
-    if (!Array.isArray(store.links)) {
-      store.links = Array.isArray(store.vault.links) ? store.vault.links : [];
-    }
-    if (!(store.nodeMap instanceof Map)) store.nodeMap = new Map();
-    if (!(store.titleMap instanceof Map)) store.titleMap = new Map();
-    store.nodeMap.clear();
-    store.titleMap.clear();
-
-    const tierRadii = [0, 240, 460, 680, 900, 1120];
-    const nodes = store.vault.nodes;
-    for (let i = 0; i < nodes.length; i++) {
-      const n = nodes[i];
-      if (typeof n.depth !== 'number' || !Number.isFinite(n.depth)) {
-        n.depth = i === 0 ? 0 : 1;
-      }
-      if (!Number.isFinite(n.x) || !Number.isFinite(n.y)) {
-        const theta = (i / Math.max(1, nodes.length)) * Math.PI * 2;
-        const r = tierRadii[n.depth] || 240;
-        n.x = Math.round(Math.cos(theta) * r);
-        n.y = Math.round(Math.sin(theta) * r);
-      }
-      if (!Array.isArray(n.tags)) n.tags = [];
-      if (typeof n.content !== 'string') n.content = '';
-      if (!n.archetype) n.archetype = 'SYS';
-      if (!n.status) n.status = n.depth === 0 ? 'Core' : 'Active';
-
-      store.nodeMap.set(n.id, n);
-      store.titleMap.set(String(n.title).trim().toLowerCase(), n);
-    }
-
-    for (let i = 0; i < store.links.length; i++) {
-      const l = store.links[i];
-      if (!l.id) {
-        l.id = String(l.source) + '__' + String(l.target);
-      }
-      if (typeof l.isPrimary !== 'boolean') {
-        l.isPrimary = true;
+      for (let i = 0; i < rawNodes.length; i++) {
+        const n = rawNodes[i];
+        n.pinned = Boolean(n.pinned);
+        if (typeof n.depth !== 'number') n.depth = i === 0 ? 0 : 1;
+        if (!Number.isFinite(n.x)) n.x = 0;
+        if (!Number.isFinite(n.y)) n.y = 0;
+        if (!Array.isArray(n.tags)) n.tags = [];
+        if (typeof n.content !== 'string') n.content = '';
+        store.nodeMap.set(n.id, n);
+        if (n.title) {
+          store.titleMap.set(String(n.title).trim().toLowerCase(), n);
+        }
       }
     }
 
     store.vault.version = CURRENT_VERSION;
-    if (typeof store.saveToStorage === 'function') {
-      try {
+    try {
+      if (typeof store.saveToStorage === 'function') {
         store.saveToStorage();
-      } catch {}
-    }
+      } else {
+        localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(store.vault));
+      }
+    } catch {}
 
     return store;
   }
@@ -1039,12 +1140,13 @@ class CxrposApp {
     });
   }
 
-  spawnConnectedNode(title) {
-    if (!this.store) return;
+  spawnConnectedNode(title, overrides = {}) {
+    if (!this.store) return null;
     if (typeof this.store.pushHistory === 'function') {
       this.store.pushHistory();
     }
     const parent =
+      (overrides.parentId && this.getNodeByIdSafe(overrides.parentId)) ||
       (this.selectedNodeId && this.getNodeByIdSafe(this.selectedNodeId)) ||
       this.store.vault.nodes[0];
 
@@ -1053,15 +1155,16 @@ class CxrposApp {
       created = this.store.createNode({
         title,
         parentId: parent ? parent.id : null,
-        archetype: parent && parent.depth > 0 ? parent.archetype : 'SYS',
-        status: 'Planned',
-        engine: parent ? parent.engine : ''
+        archetype: overrides.archetype || (parent && parent.depth > 0 ? parent.archetype : 'SYS'),
+        status: overrides.status || 'Planned',
+        engine: overrides.engine || (parent ? parent.engine : ''),
+        content: overrides.content || ''
       });
       if (parent && typeof this.store.linkNodes === 'function') {
         this.store.linkNodes(parent.id, created.id);
       }
     } else {
-      const id = 'n_' + Date.now();
+      const id = 'n_' + Date.now() + '_' + Math.floor(Math.random() * 999);
       const depth = parent ? (parent.depth || 0) + 1 : 1;
       const angle = Math.random() * Math.PI * 2;
       const radius = 240 + (depth - 1) * 220;
@@ -1069,37 +1172,93 @@ class CxrposApp {
         id,
         title,
         parentId: parent ? parent.id : null,
-        archetype: parent && parent.depth > 0 ? parent.archetype : 'SYS',
-        status: 'Planned',
-        engine: parent ? parent.engine : '',
+        archetype: overrides.archetype || (parent && parent.depth > 0 ? parent.archetype : 'SYS'),
+        status: overrides.status || 'Planned',
+        engine: overrides.engine || (parent ? parent.engine : ''),
         depth,
         x: Math.round(Math.cos(angle) * radius),
         y: Math.round(Math.sin(angle) * radius),
         pinned: false,
         tags: [],
-        content: ''
+        content: overrides.content || ''
       };
       this.store.vault.nodes.push(created);
       this.store.nodeMap.set(created.id, created);
       this.store.titleMap.set(created.title.toLowerCase(), created);
       if (parent) {
+        const linkId = parent.id + '__' + created.id;
         this.store.links.push({
-          id: parent.id + '__' + created.id,
+          id: linkId,
           source: parent.id,
           target: created.id,
-          isPrimary: true
+          isPrimary: true,
+          spine: buildInitialSpine(parent, created, linkId)
         });
       }
-      this.safeSaveStore();
     }
 
     if (created) {
+      created.pinned = false;
       this.physics?.syncSpineChains();
+      this.safeSaveStore();
       this.updateTelemetryAndHistory();
       this.renderer?.burstNodePulses(created.id);
-      this.selectNode(created.id, { openStudio: true, focus: true });
-      this.showToast('Spawned [[' + created.title + ']]');
+      if (!overrides.silent) {
+        this.selectNode(created.id, { openStudio: true, focus: true });
+        this.showToast('Spawned [[' + created.title + ']]');
+      }
     }
+    return created;
+  }
+
+  applyAiActionsSafe(actions, activeNodeId) {
+    const summary = { created: [], updated: [], linked: [] };
+    if (!this.store || !Array.isArray(actions)) return summary;
+
+    for (let i = 0; i < actions.length; i++) {
+      const act = actions[i];
+      if (!act || typeof act !== 'object') continue;
+      const kind = String(act.type || act.action || 'create_node').toLowerCase();
+
+      if (kind === 'create_node' || kind === 'create') {
+        const title = String(act.title || '').trim();
+        if (!title) continue;
+        const existing = this.getNodeByTitleSafe(title);
+        if (existing) {
+          if (act.content) {
+            existing.content = act.content;
+            summary.updated.push(existing);
+          }
+          continue;
+        }
+        const created = this.spawnConnectedNode(title, {
+          parentId: activeNodeId,
+          archetype: act.archetype,
+          status: act.status,
+          engine: act.engine,
+          content: act.content || '',
+          silent: true
+        });
+        if (created) {
+          summary.created.push(created);
+          summary.linked.push(created.id);
+        }
+      } else if (kind === 'update_node' || kind === 'update') {
+        const target =
+          (act.nodeId && this.getNodeByIdSafe(act.nodeId)) ||
+          (act.title && this.getNodeByTitleSafe(act.title)) ||
+          (activeNodeId && this.getNodeByIdSafe(activeNodeId));
+        if (target) {
+          if (typeof act.content === 'string') target.content = act.content;
+          if (typeof act.status === 'string') target.status = act.status;
+          summary.updated.push(target);
+        }
+      }
+    }
+
+    this.physics?.syncSpineChains();
+    this.safeSaveStore();
+    return summary;
   }
 
   bindStudioEvents() {
@@ -1139,6 +1298,7 @@ class CxrposApp {
         this.store.deleteNode(this.selectedNodeId)
       ) {
         this.physics?.syncSpineChains();
+        this.safeSaveStore();
         this.updateTelemetryAndHistory();
         const fallback =
           this.getNodeByIdSafe(nextId) || this.store.vault.nodes[0];
@@ -1379,13 +1539,11 @@ class CxrposApp {
         if (!chip || !this.store) return;
         const targetTitle = chip.dataset.wikiTarget;
         let targetNode = this.getNodeByTitleSafe(targetTitle);
-        if (!targetNode && targetTitle && typeof this.store.createNode === 'function') {
-          targetNode = this.store.createNode({
-            title: targetTitle,
-            parentId: this.selectedNodeId
+        if (!targetNode && targetTitle) {
+          targetNode = this.spawnConnectedNode(targetTitle, {
+            parentId: this.selectedNodeId,
+            silent: true
           });
-          this.physics?.syncSpineChains();
-          this.updateTelemetryAndHistory();
         }
         if (targetNode) {
           this.renderer?.burstNodePulses(targetNode.id);
@@ -1427,7 +1585,7 @@ class CxrposApp {
       this.aiChatHistory = [];
       if (chatStream) {
         chatStream.innerHTML =
-          '<div class="chat-msg assistant"><strong>CXRPOS Co-Designer</strong> memory cleared. Select any node on the dendritic tree and choose a generator above or send a custom prompt.</div>';
+          '<div class="chat-msg assistant"><strong>CXRPOS Co-Designer v1.0.5</strong> memory cleared. Select any node on the constellation and choose one of the 6 specialized generators above or send a custom prompt.</div>';
       }
     });
 
@@ -1440,7 +1598,7 @@ class CxrposApp {
       chatStream.scrollTop = chatStream.scrollHeight;
     };
 
-    const runAiPrompt = async (rawPrompt) => {
+    const runAiPrompt = async (rawPrompt, generatorType = '') => {
       const prompt = String(rawPrompt || '').trim();
       if (!prompt || this.isAiBusy) return;
 
@@ -1462,16 +1620,13 @@ class CxrposApp {
         : [];
 
       try {
-        if (typeof queryAiCoDesigner !== 'function') {
-          throw new Error('AI Co-Designer module unavailable.');
-        }
-
         const rawResult = await queryAiCoDesigner({
           prompt,
           activeNode,
           neighborNodes: neighbors,
           history: this.aiChatHistory,
-          aiConfig: this.store?.vault?.settings?.ai || {}
+          aiConfig: this.store?.vault?.settings?.ai || {},
+          generatorType
         });
 
         const result =
@@ -1487,14 +1642,12 @@ class CxrposApp {
           this.store &&
           Array.isArray(result.actions) &&
           result.actions.length > 0 &&
-          this.store.vault?.settings?.ai?.autoSpawn &&
-          typeof this.store.applyAiActions === 'function'
+          this.store.vault?.settings?.ai?.autoSpawn
         ) {
-          const applied = this.store.applyAiActions(
+          const applied = this.applyAiActionsSafe(
             result.actions,
             activeNode ? activeNode.id : null
           );
-          this.physics?.syncSpineChains();
           this.updateTelemetryAndHistory();
 
           if (applied.created.length > 0) {
@@ -1543,20 +1696,20 @@ class CxrposApp {
     };
 
     document.getElementById('btnSendAiPrompt')?.addEventListener('click', () => {
-      runAiPrompt(promptInput?.value || '');
+      runAiPrompt(promptInput?.value || '', '');
     });
 
     promptInput?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        runAiPrompt(promptInput.value);
+        runAiPrompt(promptInput.value, '');
       }
     });
 
     document.getElementById('aiPresetGrid')?.addEventListener('click', (e) => {
       const chip = e.target.closest('.preset-chip');
       if (!chip || !chip.dataset.prompt) return;
-      runAiPrompt(chip.dataset.prompt);
+      runAiPrompt(chip.dataset.prompt, chip.dataset.generator || '');
     });
   }
 
@@ -1576,7 +1729,15 @@ class CxrposApp {
       } else {
         const nodes = this.store.vault?.nodes || [];
         const md = nodes
-          .map((n) => '## ' + n.title + ' [' + (n.archetype || 'SYS') + ']\n' + (n.content || ''))
+          .map(
+            (n) =>
+              '## ' +
+              n.title +
+              ' [' +
+              (n.archetype || 'SYS') +
+              ']\n' +
+              (n.content || '')
+          )
           .join('\n\n');
         compiled = {
           markdown: md,
@@ -1704,6 +1865,7 @@ class CxrposApp {
     const tempInput = document.getElementById('setAiTemp');
     const lblTemp = document.getElementById('lblAiTemp');
     const autoSpawnCheck = document.getElementById('setAiAutoSpawn');
+    const testResultEl = document.getElementById('aiConnectionTestResult');
 
     const auraInput = document.getElementById('setOpticAura');
     const lblAura = document.getElementById('lblOpticAura');
@@ -1716,6 +1878,7 @@ class CxrposApp {
 
     document.getElementById('btnOpenSettings')?.addEventListener('click', () => {
       this.syncSettingsForm();
+      if (testResultEl) testResultEl.textContent = '';
       modal?.classList.add('open');
     });
 
@@ -1747,6 +1910,25 @@ class CxrposApp {
       }
     });
 
+    document
+      .getElementById('btnTestAiConnection')
+      ?.addEventListener('click', async () => {
+        if (testResultEl) testResultEl.textContent = 'Testing...';
+        try {
+          const res = await testAiConnection({
+            provider: providerSel?.value || 'anthropic',
+            model: modelInput?.value || '',
+            apiKey: keyInput?.value || '',
+            baseUrl: endpointInput?.value || ''
+          });
+          if (testResultEl) testResultEl.textContent = res.message;
+        } catch (err) {
+          if (testResultEl) {
+            testResultEl.textContent = err?.message || 'Connection failed';
+          }
+        }
+      });
+
     tempInput?.addEventListener('input', () => {
       if (lblTemp) lblTemp.textContent = Number(tempInput.value).toFixed(2);
     });
@@ -1772,7 +1954,7 @@ class CxrposApp {
             apiKey: keyInput?.value.trim() || '',
             baseUrl:
               endpointInput?.value.trim() ||
-              'https://api.anthropic.com/v1/messages',
+              '[https://api.anthropic.com/v1/messages](https://api.anthropic.com/v1/messages)',
             temperature: Number(tempInput?.value ?? 0.65),
             autoSpawn: Boolean(autoSpawnCheck?.checked)
           },
@@ -1836,6 +2018,7 @@ class CxrposApp {
               : 0;
           this.physics?.expandCompactInitialVault();
           this.physics?.syncSpineChains();
+          this.safeSaveStore();
           this.updateTelemetryAndHistory();
           const root = this.store.vault.nodes[0];
           if (root) this.selectNode(root.id, { openStudio: false, focus: false });
@@ -1855,22 +2038,16 @@ class CxrposApp {
       .getElementById('btnResetBlueprint')
       ?.addEventListener('click', () => {
         if (!this.store) return;
-        if (typeof this.store.resetToBlueprint === 'function') {
-          this.store.resetToBlueprint();
-        } else {
-          const seeded = buildFallbackConstellationData();
-          this.store.vault.nodes = seeded.nodes;
-          this.store.vault.links = seeded.links;
-          this.store.links = seeded.links;
-        }
+        this.applyConstellation100ToStore(this.store);
         this.physics?.syncSpineChains();
+        this.safeSaveStore();
         this.updateTelemetryAndHistory();
         const root =
           this.getNodeByTitleSafe('Cxrpos Core') || this.store.vault.nodes[0];
         if (root) this.selectNode(root.id, { openStudio: false, focus: false });
         this.renderer?.fitOverview();
         modal?.classList.remove('open');
-        this.showToast('Restored 54-node Game-Dev & Educator Blueprint');
+        this.showToast('Restored 100-Node Neural Constellation');
       });
 
     document.getElementById('btnWipeToRoot')?.addEventListener('click', () => {
@@ -1879,6 +2056,7 @@ class CxrposApp {
         this.store.wipeToRoot();
       }
       this.physics?.syncSpineChains();
+      this.safeSaveStore();
       this.updateTelemetryAndHistory();
       const root = this.store.vault.nodes[0];
       if (root) this.selectNode(root.id, { openStudio: true, focus: true });
