@@ -1,5 +1,16 @@
 export const UPDATE_LOGS = [
   {
+    version: 'v1.0.5',
+    date: '2026-12-15',
+    title:
+      'Public Release Hardening, 100-Node Constellation Migration & 6 AI Co-Designer Labs',
+    changes: [
+      'Guaranteed zero-lockup startup by binding all HUD controls, Cmd/Ctrl + K command search, drawers, and modals before initiating the protected 60 FPS render loop.',
+      'Added automatic legacy vault migration that detects empty or pre-v1.0.4 localStorage caches (< 10 nodes or missing 5-joint spine arrays) and seamlessly populates the full 100-node dendritic constellation.',
+      'Added 6 specialized 1-click AI Co-Designer generators (Full Game Assignment, In-Game Quiz & Vocab System, Procedural 3D / Hardware Model, Educational CTF & Crypto Lab, Google Apps Script Lab, and Grading Rubric & Starter Code) with built-in offline synthesis and BYOK support.'
+    ]
+  },
+  {
     version: 'v1.0.4',
     date: '2026-12-15',
     title:
@@ -17,7 +28,7 @@ export const UPDATE_LOGS = [
     changes: [
       'Upgraded 2D canvas to a pure #000000 pitch-black void with an ultra-subtle micro-dot grid and a 6-trunk bioluminescent dendritic nerve-tree (NW Violet, NE Indigo, W Rose, SW Emerald, S Cyan, SE Amber) tapering to glowing capillaries with photon flow.',
       'Enforced manual-only node pinning so dragging moves nodes temporarily and releases smoothly on mouseup, while zoom-responsive label fading eliminates overlapping text.',
-      'Added 1-click "Copy for Claude / Gemini" top-bar export, direct Anthropic Claude & Google Gemini BYOK presets with "Test Connection", and 4 educator assignment, starter code, Google Apps Script lab, and rubric generators.'
+      'Added 1-click Master Context export, direct Anthropic Claude & Google Gemini BYOK presets, and educator curriculum generators.'
     ]
   },
   {
@@ -27,22 +38,12 @@ export const UPDATE_LOGS = [
     changes: [
       'Refactored HUD bars, drawers, and modals into a pure white-on-black monochrome engineering interface with crisp 14px SVG line icons.',
       'Upgraded canvas void to pure #000000 with an ultra-clean hairline dot grid to maximize bioluminescent node contrast.',
-      'Widened command search bar, unified 32px control alignment, hardened XSS-safe Markdown preview sanitization, and added LOCAL-FIRST • ZERO-TELEMETRY status indicator.'
-    ]
-  },
-  {
-    version: 'v1.0.1',
-    date: '2026-12-15',
-    title: '2D Bioluminescent Engine & Public Launch',
-    changes: [
-      'Restored smooth 60 FPS 2D HTML5 Canvas with tapered curved Bezier tendrils and optical radial node glow.',
-      'Added responsive cursor-centered exponential zoom and manual-only node pinning.',
-      'Added public Terms & Cookies notice and interactive changelog pop-up.'
+      'Hardened XSS-safe Markdown preview sanitization and added LOCAL-FIRST • ZERO-TELEMETRY status indicator.'
     ]
   }
 ];
 
-export const CURRENT_VERSION = 'v1.0.4';
+export const CURRENT_VERSION = 'v1.0.5';
 
 const TERMS_CONSENT_KEY = 'cxrpos_terms_accepted_v1';
 const LAST_SEEN_VERSION_KEY = 'cxrpos_last_seen_version';
@@ -175,8 +176,9 @@ export function initLegalAndChangelog() {
   }
 
   function saveConsent(mode) {
-    const firstTime = !localStorage.getItem(TERMS_CONSENT_KEY);
+    let firstTime = false;
     try {
+      firstTime = !localStorage.getItem(TERMS_CONSENT_KEY);
       localStorage.setItem(
         TERMS_CONSENT_KEY,
         JSON.stringify({
@@ -208,6 +210,9 @@ export function initLegalAndChangelog() {
     .getElementById('btnOpenChangelog')
     ?.addEventListener('click', () => openWhatsNew(true));
   document
+    .getElementById('versionBadge')
+    ?.addEventListener('click', () => openWhatsNew(false));
+  document
     .getElementById('btnCloseWhatsNew')
     ?.addEventListener('click', closeWhatsNew);
   whatsNewModal?.addEventListener('click', (e) => {
@@ -235,6 +240,7 @@ export function initLegalAndChangelog() {
       switchConsentTab('overview');
       termsGateModal?.classList.add('open');
     },
+    openWhatsNew,
     closeWhatsNew
   };
 }
