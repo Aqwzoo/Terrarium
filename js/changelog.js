@@ -2,7 +2,8 @@ export const UPDATE_LOGS = [
   {
     version: 'v1.0.4',
     date: '2026-12-15',
-    title: 'Neural Arborization Physics, True Saturated Colors & Inertial Camera Glide',
+    title:
+      'Neural Arborization Physics, True Saturated Colors & Inertial Camera Glide',
     changes: [
       'Replaced additive white-out compositing with source-over rendering and dark obsidian backing halos (rgba(0, 0, 0, 0.85)) so Cyan, Violet, Indigo, Rose, Emerald, and Amber branches stay rich and distinct without blowing out to white.',
       'Upgraded connections to 5-joint Verlet/spring worm spine chains with Spatial Hash Grid (120px cells) line-to-line and line-to-node 22px exclusion hitboxes, hard-shell 46px node spacing across wide tier radii (240/460/680/900px), deterministic Catmull-Rom dendritic sub-twigs, and screen-space label collision relaxation.',
@@ -41,7 +42,7 @@ export const UPDATE_LOGS = [
   }
 ];
 
-export const CURRENT_VERSION = UPDATE_LOGS[0].version;
+export const CURRENT_VERSION = 'v1.0.4';
 
 const TERMS_CONSENT_KEY = 'cxrpos_terms_accepted_v1';
 const LAST_SEEN_VERSION_KEY = 'cxrpos_last_seen_version';
@@ -56,6 +57,7 @@ function escapeHtml(str) {
 }
 
 export function initLegalAndChangelog() {
+  const versionBadge = document.getElementById('versionBadge');
   const headerVersionPill = document.getElementById('headerVersionPill');
   const termsVersionBadge = document.getElementById('termsVersionBadge');
   const whatsNewFooterVersion = document.getElementById('whatsNewFooterVersion');
@@ -69,9 +71,12 @@ export function initLegalAndChangelog() {
 
   let showingAllHistory = false;
 
+  if (versionBadge) versionBadge.textContent = CURRENT_VERSION;
   if (headerVersionPill) headerVersionPill.textContent = CURRENT_VERSION;
   if (termsVersionBadge) termsVersionBadge.textContent = CURRENT_VERSION;
-  if (whatsNewFooterVersion) whatsNewFooterVersion.textContent = 'Release ' + CURRENT_VERSION;
+  if (whatsNewFooterVersion) {
+    whatsNewFooterVersion.textContent = 'Release ' + CURRENT_VERSION;
+  }
 
   function switchConsentTab(tabId) {
     document.querySelectorAll('#termsTabBar .seg-tab').forEach((btn) => {
@@ -102,6 +107,8 @@ export function initLegalAndChangelog() {
 
   function renderWhatsNew(fullHistory) {
     showingAllHistory = Boolean(fullHistory);
+    if (!whatsNewTitle || !whatsNewList) return;
+
     const entries = fullHistory ? UPDATE_LOGS : [UPDATE_LOGS[0]];
     whatsNewTitle.textContent = fullHistory
       ? 'CXRPOS RELEASE HISTORY (' + UPDATE_LOGS.length + ')'
@@ -114,34 +121,44 @@ export function initLegalAndChangelog() {
           .join('');
         return (
           '<div class="release-block">' +
-            '<div class="row-between">' +
-              '<span class="release-tag">' + escapeHtml(entry.version) + '</span>' +
-              '<span style="font-family:\'JetBrains Mono\',monospace; font-size:11px; color:#a1a1aa;">' + escapeHtml(entry.date) + '</span>' +
-            '</div>' +
-            '<div style="font-family:\'Space Grotesk\',sans-serif; font-size:14px; font-weight:700; color:#ffffff;">' +
-              escapeHtml(entry.title) +
-            '</div>' +
-            '<ul class="release-list">' + items + '</ul>' +
+          '<div class="row-between">' +
+          '<span class="release-tag">' +
+          escapeHtml(entry.version) +
+          '</span>' +
+          '<span style="font-family:\'JetBrains Mono\',monospace; font-size:11px; color:#a1a1aa;">' +
+          escapeHtml(entry.date) +
+          '</span>' +
+          '</div>' +
+          '<div style="font-family:\'Space Grotesk\',sans-serif; font-size:14px; font-weight:700; color:#ffffff;">' +
+          escapeHtml(entry.title) +
+          '</div>' +
+          '<ul class="release-list">' +
+          items +
+          '</ul>' +
           '</div>'
         );
       })
       .join('');
 
-    if (UPDATE_LOGS.length > 1) {
-      btnToggleHistory.style.display = 'inline-block';
-      btnToggleHistory.textContent = fullHistory ? 'Latest Release Only' : 'View Full History';
-    } else {
-      btnToggleHistory.style.display = 'none';
+    if (btnToggleHistory) {
+      if (UPDATE_LOGS.length > 1) {
+        btnToggleHistory.style.display = 'inline-block';
+        btnToggleHistory.textContent = fullHistory
+          ? 'Latest Release Only'
+          : 'View Full History';
+      } else {
+        btnToggleHistory.style.display = 'none';
+      }
     }
   }
 
   function openWhatsNew(fullHistory = false) {
     renderWhatsNew(fullHistory);
-    whatsNewModal.classList.add('open');
+    whatsNewModal?.classList.add('open');
   }
 
   function closeWhatsNew() {
-    whatsNewModal.classList.remove('open');
+    whatsNewModal?.classList.remove('open');
     try {
       localStorage.setItem(LAST_SEEN_VERSION_KEY, CURRENT_VERSION);
     } catch {}
@@ -170,7 +187,7 @@ export function initLegalAndChangelog() {
       );
     } catch {}
     updateConsentLabel();
-    termsGateModal.classList.remove('open');
+    termsGateModal?.classList.remove('open');
     if (firstTime) {
       checkUnseenVersion();
     }
@@ -180,15 +197,25 @@ export function initLegalAndChangelog() {
     btn.addEventListener('click', () => switchConsentTab(btn.dataset.ctab));
   });
 
-  document.getElementById('btnConsentAccept')?.addEventListener('click', () => saveConsent('accepted'));
-  document.getElementById('btnConsentEssential')?.addEventListener('click', () => saveConsent('essential_only'));
+  document
+    .getElementById('btnConsentAccept')
+    ?.addEventListener('click', () => saveConsent('accepted'));
+  document
+    .getElementById('btnConsentEssential')
+    ?.addEventListener('click', () => saveConsent('essential_only'));
 
-  document.getElementById('btnOpenChangelog')?.addEventListener('click', () => openWhatsNew(true));
-  document.getElementById('btnCloseWhatsNew')?.addEventListener('click', closeWhatsNew);
+  document
+    .getElementById('btnOpenChangelog')
+    ?.addEventListener('click', () => openWhatsNew(true));
+  document
+    .getElementById('btnCloseWhatsNew')
+    ?.addEventListener('click', closeWhatsNew);
   whatsNewModal?.addEventListener('click', (e) => {
     if (e.target === whatsNewModal) closeWhatsNew();
   });
-  btnToggleHistory?.addEventListener('click', () => renderWhatsNew(!showingAllHistory));
+  btnToggleHistory?.addEventListener('click', () =>
+    renderWhatsNew(!showingAllHistory)
+  );
 
   updateConsentLabel();
   let hasConsent = false;
@@ -198,7 +225,7 @@ export function initLegalAndChangelog() {
 
   if (!hasConsent) {
     switchConsentTab('overview');
-    termsGateModal.classList.add('open');
+    termsGateModal?.classList.add('open');
   } else {
     checkUnseenVersion();
   }
@@ -206,8 +233,10 @@ export function initLegalAndChangelog() {
   return {
     openTermsModal: () => {
       switchConsentTab('overview');
-      termsGateModal.classList.add('open');
+      termsGateModal?.classList.add('open');
     },
     closeWhatsNew
   };
 }
+
+export default initLegalAndChangelog;
