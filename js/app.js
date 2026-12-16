@@ -1,1217 +1,1216 @@
-import { initLegalAndChangelog } from './changelog.js';
-import {
-  DISPLAY_ARCHETYPES,
-  STATUS_LIST,
-  ENGINE_LIST,
-  getPalette,
-  GraphStore
-} from './store.js';
+import { GraphStore, ARCHETYPES, STATUS_OPTIONS } from './store.js';
 import { SpatialPhysicsEngine } from './physics.js';
 import { BioluminescentCanvasRenderer } from './renderer.js';
 import { AI_PROVIDER_PRESETS, queryAiCoDesigner } from './ai-agent.js';
+import { initLegalAndChangelog } from './changelog.js';
 
-(function bootstrapCxrpos() {
-  const legal = initLegalAndChangelog();
+const TRUNK_HEX_MAP = {
+  NW: '#a855f7',
+  NE: '#818cf8',
+  W: '#f43f5e',
+  SW: '#10b981',
+  S: '#06b6d4',
+  SE: '#f59e0b',
+  SOMA: '#f59e0b'
+};
 
-  // DOM References
-  const canvas = document.getElementById('graphCanvas');
-  const countNodesEl = document.getElementById('countNodes');
-  const countLinksEl = document.getElementById('countLinks');
-  const telemetryDot = document.getElementById('telemetryDot');
-  const telemetryStatus = document.getElementById('telemetryStatus');
-  const btnUndo = document.getElementById('btnUndo');
-  const btnRedo = document.getElementById('btnRedo');
-
-  const quickSearchInput = document.getElementById('quickSearchInput');
-  const quickSearchDropdown = document.getElementById('quickSearchDropdown');
-
-  const studioDrawer = document.getElementById('studioDrawer');
-  const studioNodeDot = document.getElementById('studioNodeDot');
-  const studioNodeMeta = document.getElementById('studioNodeMeta');
-  const studioTitleInput = document.getElementById('studioTitleInput');
-  const studioArchetypePills = document.getElementById('studioArchetypePills');
-  const studioStatusPills = document.getElementById('studioStatusPills');
-  const studioEngineSelect = document.getElementById('studioEngineSelect');
-  const studioTagsInput = document.getElementById('studioTagsInput');
-  const studioEditorContainer = document.getElementById('studioEditorContainer');
-  const studioMarkdownInput = document.getElementById('studioMarkdownInput');
-  const studioMarkdownPreview = document.getElementById('studioMarkdownPreview');
-  const wikiAutocompleteMenu = document.getElementById('wikiAutocompleteMenu');
-  const outgoingLinkCount = document.getElementById('outgoingLinkCount');
-  const incomingLinkCount = document.getElementById('incomingLinkCount');
-  const outgoingLinkChips = document.getElementById('outgoingLinkChips');
-  const incomingLinkChips = document.getElementById('incomingLinkChips');
-  const btnTogglePinNode = document.getElementById('btnTogglePinNode');
-  const btnDeleteNode = document.getElementById('btnDeleteNode');
-
-  const aiDrawer = document.getElementById('aiDrawer');
-  const aiTargetNodeName = document.getElementById('aiTargetNodeName');
-  const aiAutoSpawnStatus = document.getElementById('aiAutoSpawnStatus');
-  const aiChatStream = document.getElementById('aiChatStream');
-  const aiUserPrompt = document.getElementById('aiUserPrompt');
-
-  const contextPackModal = document.getElementById('contextPackModal');
-  const contextPackTextarea = document.getElementById('contextPackTextarea');
-  const contextTokenBadge = document.getElementById('contextTokenBadge');
-
-  const settingsModal = document.getElementById('settingsModal');
-  const toastBanner = document.getElementById('toastBanner');
-
-  let selectedNodeId = null;
-  let editorMode = 'write';
-  let contextScope = 'full';
-  let deleteArmed = false;
-  let aiBusy = false;
-  const aiHistory = [];
-  const acState = { open: false, items: [], index: 0, startPos: -1 };
-
-  function showToast(msg) {
-    toastBanner.textContent = msg;
-    toastBanner.classList.add('show');
-    clearTimeout(showToast._timer);
-    showToast._timer = setTimeout(() => toastBanner.classList.remove('show'), 2500);
+function getNodeTrunkHex(node, store) {
+  if (!node || (node.depth || 0) === 0) return TRUNK_HEX_MAP.SOMA;
+  let cursor = node;
+  const visited = new Set([cursor.id]);
+  while (cursor && cursor.parentId) {
+    const parent = store.nodeMap.get(cursor.parentId);
+    if (!parent || visited.has(parent.id) || (parent.depth || 0) === 0) break;
+    visited.add(parent.id);
+    cursor = parent;
   }
-
-  function escapeHtml(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+  const theta = Math.atan2(cursor.y || 0, cursor.x || 0);
+  const sectors = [
+    { key: 'NW', angle: (-3 * Math.PI) / 4 },
+    { key: 'NE', angle: -Math.PI / 4 },
+    { key: 'W', angle: Math.PI },
+    { key: 'SW', angle: (3 * Math.PI) / 4 },
+    { key: 'S', angle: Math.PI / 2 },
+    { key: 'SE', angle: Math.PI / 4 }
+  ];
+  let bestKey = 'S';
+  let minDiff = Infinity;
+  for (let i = 0; i < sectors.length; i++) {
+    let diff = Math.abs(theta - sectors[i].angle);
+    if (diff > Math.PI) diff = Math.PI * 2 - diff;
+    if (diff < minDiff) {
+      minDiff = diff;
+      bestKey = sectors[i].key;
+    }
   }
+  return TRUNK_HEX_MAP[bestKey];
+}
 
-  function refreshHudCounters() {
-    countNodesEl.textContent = store.vault.nodes.length;
-    countLinksEl.textContent = store.links.length;
-    btnUndo.disabled = store.undoStack.length === 0;
-    btnRedo.disabled = store.redoStack.length === 0;
-  }
+function escapeHtml(raw) {
+  return String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
-  // Initialize Store, Physics, and 60 FPS 2D Canvas Renderer
-  const store = new GraphStore((reason, affectedId) => {
-    refreshHudCounters();
-    if (physics.layoutMode === 'radial') {
-      physics.computeRadialTargets();
-    }
-    if (affectedId && renderer) {
-      renderer.burstNodePulses(affectedId);
-    }
-    if (selectedNodeId && !store.nodeMap.has(selectedNodeId)) {
-      selectedNodeId = null;
-      renderer.selectedNodeId = null;
-      studioDrawer.classList.remove('open');
-    } else if (selectedNodeId) {
-      const current = store.nodeMap.get(selectedNodeId);
-      if (current) {
-        studioTitleInput.value = current.title;
-        studioMarkdownInput.value = current.content || '';
-        renderSynapseChips(current);
-        if (editorMode !== 'write') renderMarkdownPreview();
-      }
-    }
-    updateAiHeader();
-  });
-
-  store.load();
-
-  const physics = new SpatialPhysicsEngine(store);
-  const renderer = new BioluminescentCanvasRenderer(canvas, store, physics, {
-    onSelectNode: (id) => selectNode(id, true),
-    onNodeMoved: (id) => {
-      store.persistSoon();
-      renderer.burstNodePulses(id);
-    }
-  });
-
-  refreshHudCounters();
-  renderer.start();
-
-  // Select & Inspect Node
-  function selectNode(nodeId, animateFocus = false) {
-    const node = store.nodeMap.get(nodeId);
-    if (!node) return;
-
-    selectedNodeId = node.id;
-    renderer.selectedNodeId = node.id;
-    deleteArmed = false;
-    btnDeleteNode.textContent = 'Delete';
-
-    const pal = getPalette(node.archetype);
-    studioNodeDot.style.background = pal.hex;
-    studioNodeMeta.textContent = 'DEPTH ' + (node.depth || 0) + ' · ' + node.archetype;
-
-    studioTitleInput.value = node.title;
-    studioMarkdownInput.value = node.content || '';
-    updatePinButtonUi(node.pinned);
-
-    const tags = Array.isArray(node.tags) ? node.tags : [];
-    let engine = '';
-    const cleanTags = [];
-    tags.forEach((t) => {
-      if (t.toLowerCase().startsWith('engine:')) {
-        engine = t.slice(7);
-      } else {
-        cleanTags.push(t);
-      }
-    });
-    studioEngineSelect.value = ENGINE_LIST.includes(engine) ? engine : '';
-    studioTagsInput.value = cleanTags.join(', ');
-
-    renderStudioPills(node);
-    renderSynapseChips(node);
-    if (editorMode !== 'write') renderMarkdownPreview();
-    closeAutocomplete();
-
-    studioDrawer.classList.add('open');
-    updateAiHeader();
-
-    if (animateFocus) {
-      renderer.focusNode(
-        node,
-        studioDrawer.classList.contains('open'),
-        aiDrawer.classList.contains('open')
+function renderSafeMarkdown(rawMd) {
+  const codeBlocks = [];
+  const withPlaceholders = String(rawMd || '').replace(
+    /```([a-zA-Z0-9_-]*)\r?\n([\s\S]*?)```/g,
+    (_, lang, code) => {
+      const idx = codeBlocks.length;
+      const safeLang = escapeHtml(lang || 'code');
+      const safeCode = escapeHtml(code.replace(/\r?\n$/, ''));
+      codeBlocks.push(
+        '<pre data-lang="' + safeLang + '"><code>' + safeCode + '</code></pre>'
       );
+      return '@@CXRPOS_CODEBLOCK_' + idx + '@@';
+    }
+  );
+
+  const lines = withPlaceholders.split(/\r?\n/);
+  const htmlOut = [];
+  let inList = false;
+
+  const formatInline = (text) => {
+    let s = escapeHtml(text);
+    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    s = s.replace(/\[\[([^\[\]]+)\]\]/g, (_, target) => {
+      const label = target.split('|')[0].trim();
+      return '<span class="wiki-chip" data-wiki-target="' + label + '">[[' + label + ']]</span>';
+    });
+    return s;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const blockMatch = line.trim().match(/^@@CXRPOS_CODEBLOCK_(\d+)@@$/);
+    if (blockMatch) {
+      if (inList) {
+        htmlOut.push('</ul>');
+        inList = false;
+      }
+      htmlOut.push(codeBlocks[Number(blockMatch[1])] || '');
+      continue;
+    }
+
+    if (/^###\s+/.test(line)) {
+      if (inList) {
+        htmlOut.push('</ul>');
+        inList = false;
+      }
+      htmlOut.push('<h3>' + formatInline(line.replace(/^###\s+/, '')) + '</h3>');
+    } else if (/^##\s+/.test(line)) {
+      if (inList) {
+        htmlOut.push('</ul>');
+        inList = false;
+      }
+      htmlOut.push('<h2>' + formatInline(line.replace(/^##\s+/, '')) + '</h2>');
+    } else if (/^#\s+/.test(line)) {
+      if (inList) {
+        htmlOut.push('</ul>');
+        inList = false;
+      }
+      htmlOut.push('<h1>' + formatInline(line.replace(/^#\s+/, '')) + '</h1>');
+    } else if (/^[-*]\s+/.test(line.trim())) {
+      if (!inList) {
+        htmlOut.push('<ul>');
+        inList = true;
+      }
+      htmlOut.push('<li>' + formatInline(line.trim().replace(/^[-*]\s+/, '')) + '</li>');
+    } else if (line.trim() === '') {
+      if (inList) {
+        htmlOut.push('</ul>');
+        inList = false;
+      }
+    } else {
+      if (inList) {
+        htmlOut.push('</ul>');
+        inList = false;
+      }
+      htmlOut.push('<p>' + formatInline(line) + '</p>');
     }
   }
 
-  function updatePinButtonUi(isPinned) {
-    btnTogglePinNode.textContent = isPinned ? 'Pinned' : 'Pin';
-    btnTogglePinNode.classList.toggle('active', Boolean(isPinned));
-  }
+  if (inList) htmlOut.push('</ul>');
+  return htmlOut.join('\n');
+}
 
-  function renderStudioPills(node) {
-    studioArchetypePills.innerHTML = '';
-    DISPLAY_ARCHETYPES.forEach((arch) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'arch-tag-btn' + (node.archetype === arch ? ' active' : '');
-      btn.textContent = arch;
-      btn.addEventListener('click', () => {
-        store.pushHistory();
-        node.archetype = arch;
-        node.updatedAt = new Date().toISOString();
-        store.persistSoon();
-        selectNode(node.id, false);
-        renderer.burstNodePulses(node.id);
-      });
-      studioArchetypePills.appendChild(btn);
+class CxrposApp {
+  constructor() {
+    this.store = new GraphStore();
+    this.physics = new SpatialPhysicsEngine(this.store);
+    this.canvas = document.getElementById('graphCanvas');
+
+    this.selectedNodeId = null;
+    this.editorMode = 'write';
+    this.contextScope = 'full';
+    this.aiChatHistory = [];
+    this.isAiBusy = false;
+    this.acSelectedIndex = 0;
+    this.acMatches = [];
+
+    this.legalApi = initLegalAndChangelog();
+
+    this.renderer = new BioluminescentCanvasRenderer(this.canvas, this.store, this.physics, {
+      onSelectNode: (nodeId) => this.selectNode(nodeId, { openStudio: true, focus: false }),
+      onNodeMoved: () => this.store.saveToStorage()
     });
 
-    studioStatusPills.innerHTML = '';
-    STATUS_LIST.forEach((st) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      const active = node.status === st;
-      btn.className = 'status-tag-btn' + (active ? (st === 'Bug' ? ' bug' : ' active') : '');
-      btn.textContent = st;
-      btn.addEventListener('click', () => {
-        store.pushHistory();
-        node.status = st;
-        node.updatedAt = new Date().toISOString();
-        store.persistSoon();
-        renderStudioPills(node);
-      });
-      studioStatusPills.appendChild(btn);
+    this.bindHudEvents();
+    this.bindStudioEvents();
+    this.bindAiDrawerEvents();
+    this.bindContextPackEvents();
+    this.bindSettingsEvents();
+    this.bindGlobalShortcuts();
+
+    this.syncLayoutButtons();
+    this.updateTelemetryAndHistory();
+
+    const rootNode = this.store.getNodeByTitle('Cxrpos Core') || this.store.vault.nodes[0];
+    if (rootNode) {
+      this.selectNode(rootNode.id, { openStudio: false, focus: false });
+    }
+
+    this.renderer.fitOverview();
+    this.renderer.start();
+  }
+
+  showToast(message) {
+    const toast = document.getElementById('toastBanner');
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.add('show');
+    clearTimeout(toast._appTimer);
+    toast._appTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+  }
+
+  updateTelemetryAndHistory() {
+    const countNodesEl = document.getElementById('countNodes');
+    const countLinksEl = document.getElementById('countLinks');
+    const btnUndo = document.getElementById('btnUndo');
+    const btnRedo = document.getElementById('btnRedo');
+
+    if (countNodesEl) countNodesEl.textContent = String(this.store.vault.nodes.length);
+    if (countLinksEl) countLinksEl.textContent = String(this.store.links.length);
+    if (btnUndo) btnUndo.disabled = !this.store.canUndo();
+    if (btnRedo) btnRedo.disabled = !this.store.canRedo();
+  }
+
+  syncLayoutButtons() {
+    const mode = this.physics.layoutMode;
+    document.querySelectorAll('#layoutModeGroup .seg-tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.layout === mode);
     });
   }
 
-  function renderSynapseChips(node) {
-    const outgoing = node._outgoingTitles || [];
-    const incoming = node._backlinkIds || [];
-    outgoingLinkCount.textContent = outgoing.length;
-    incomingLinkCount.textContent = incoming.length;
-
-    outgoingLinkChips.innerHTML = '';
-    if (outgoing.length === 0) {
-      outgoingLinkChips.innerHTML = '<span class="muted-caption">No outgoing [[WikiLinks]]</span>';
-    } else {
-      outgoing.forEach((title) => {
-        const target = store.titleMap.get(title.toLowerCase());
-        const pal = target ? getPalette(target.archetype) : { hex: '#71717a' };
-        const pill = document.createElement('button');
-        pill.type = 'button';
-        pill.className = 'synapse-pill';
-        const dotEl = document.createElement('span');
-        dotEl.className = 'dot';
-        dotEl.style.background = pal.hex;
-        const labelEl = document.createElement('span');
-        labelEl.textContent = title;
-        pill.appendChild(dotEl);
-        pill.appendChild(labelEl);
-        pill.addEventListener('click', () => resolveWikiLink(title));
-        outgoingLinkChips.appendChild(pill);
-      });
-    }
-
-    incomingLinkChips.innerHTML = '';
-    if (incoming.length === 0) {
-      incomingLinkChips.innerHTML = '<span class="muted-caption">No incoming backlinks</span>';
-    } else {
-      incoming.forEach((id) => {
-        const src = store.nodeMap.get(id);
-        if (!src) return;
-        const pal = getPalette(src.archetype);
-        const pill = document.createElement('button');
-        pill.type = 'button';
-        pill.className = 'synapse-pill';
-        const dotEl = document.createElement('span');
-        dotEl.className = 'dot';
-        dotEl.style.background = pal.hex;
-        const labelEl = document.createElement('span');
-        labelEl.textContent = src.title;
-        pill.appendChild(dotEl);
-        pill.appendChild(labelEl);
-        pill.addEventListener('click', () => {
-          renderer.burstNodePulses(src.id);
-          selectNode(src.id, true);
-        });
-        incomingLinkChips.appendChild(pill);
-      });
-    }
+  isStudioOpen() {
+    return document.getElementById('studioDrawer')?.classList.contains('open') || false;
   }
 
-  function resolveWikiLink(rawTitle) {
-    const clean = String(rawTitle || '').trim();
-    if (!clean) return;
-    let target = store.titleMap.get(clean.toLowerCase());
-    if (!target) {
-      target = store.createNode({ title: clean, parentId: selectedNodeId });
-      showToast('Sprouted linked system "' + target.title + '"');
-    } else {
-      renderer.burstNodePulses(target.id);
-    }
-    selectNode(target.id, true);
+  isAiOpen() {
+    return document.getElementById('aiDrawer')?.classList.contains('open') || false;
   }
 
-  // XSS-Safe Markdown Rendering (Sanitizes all raw HTML entities prior to token expansion)
-  function renderMarkdownPreview() {
-    const node = store.nodeMap.get(selectedNodeId);
+  selectNode(nodeId, { openStudio = true, focus = true } = {}) {
+    const node = this.store.getNodeById(nodeId);
     if (!node) return;
 
-    const lines = String(node.content || '').split('\n');
-    let html = '';
-    let inFence = false;
-    let fenceBuf = [];
-    let listType = null;
-    const wikiChipTargets = [];
+    this.selectedNodeId = node.id;
+    this.renderer.selectedNodeId = node.id;
 
-    const closeList = () => {
-      if (listType) {
-        html += '</' + listType + '>';
-        listType = null;
+    const aiTargetEl = document.getElementById('aiTargetNodeName');
+    if (aiTargetEl) aiTargetEl.textContent = node.title;
+
+    if (openStudio) {
+      document.getElementById('studioDrawer')?.classList.add('open');
+    }
+
+    this.populateStudioDrawer(node);
+
+    if (focus) {
+      this.renderer.focusNode(node, this.isStudioOpen(), this.isAiOpen());
+    }
+  }
+
+  populateStudioDrawer(node) {
+    if (!node) return;
+
+    const dotEl = document.getElementById('studioNodeDot');
+    const metaEl = document.getElementById('studioNodeMeta');
+    const pinBtn = document.getElementById('btnTogglePinNode');
+    const titleInput = document.getElementById('studioTitleInput');
+    const engineSelect = document.getElementById('studioEngineSelect');
+    const tagsInput = document.getElementById('studioTagsInput');
+    const mdInput = document.getElementById('studioMarkdownInput');
+
+    if (dotEl) dotEl.style.background = getNodeTrunkHex(node, this.store);
+    if (metaEl) metaEl.textContent = 'DEPTH ' + (node.depth || 0) + ' · ' + (node.archetype || 'SYS');
+
+    if (pinBtn) {
+      pinBtn.classList.toggle('active', Boolean(node.pinned));
+      pinBtn.textContent = node.pinned ? 'Pinned' : 'Pin';
+    }
+
+    if (titleInput && document.activeElement !== titleInput) {
+      titleInput.value = node.title;
+    }
+
+    const archContainer = document.getElementById('studioArchetypePills');
+    if (archContainer) {
+      archContainer.innerHTML = ARCHETYPES.map(
+        (arch) =>
+          '<button type="button" class="arch-tag-btn' +
+          (node.archetype === arch ? ' active' : '') +
+          '" data-arch="' +
+          arch +
+          '">' +
+          arch +
+          '</button>'
+      ).join('');
+    }
+
+    const statusContainer = document.getElementById('studioStatusPills');
+    if (statusContainer) {
+      statusContainer.innerHTML = STATUS_OPTIONS.map(
+        (st) =>
+          '<button type="button" class="status-tag-btn' +
+          (node.status === st ? ' active' : '') +
+          '" data-status="' +
+          escapeHtml(st) +
+          '">' +
+          escapeHtml(st) +
+          '</button>'
+      ).join('');
+    }
+
+    if (engineSelect) engineSelect.value = node.engine || '';
+    if (tagsInput && document.activeElement !== tagsInput) {
+      tagsInput.value = Array.isArray(node.tags) ? node.tags.join(', ') : '';
+    }
+
+    if (mdInput && document.activeElement !== mdInput) {
+      mdInput.value = node.content || '';
+    }
+
+    this.refreshMarkdownPreview(node.content || '');
+    this.refreshSynapseChips(node.id);
+  }
+
+  refreshMarkdownPreview(markdownText) {
+    const previewEl = document.getElementById('studioMarkdownPreview');
+    if (!previewEl) return;
+    previewEl.innerHTML = renderSafeMarkdown(markdownText);
+  }
+
+  refreshSynapseChips(nodeId) {
+    const { outgoing, incoming } = this.store.getNeighbors(nodeId);
+    const outCountEl = document.getElementById('outgoingLinkCount');
+    const inCountEl = document.getElementById('incomingLinkCount');
+    const outChipsEl = document.getElementById('outgoingLinkChips');
+    const inChipsEl = document.getElementById('incomingLinkChips');
+
+    if (outCountEl) outCountEl.textContent = String(outgoing.length);
+    if (inCountEl) inCountEl.textContent = String(incoming.length);
+
+    const renderPillList = (list) => {
+      if (!list || list.length === 0) {
+        return '<span class="muted-caption">None</span>';
       }
+      return list
+        .map(
+          (item) =>
+            '<button type="button" class="synapse-pill" data-jump-id="' +
+            escapeHtml(item.id) +
+            '">' +
+            escapeHtml(item.title) +
+            '</button>'
+        )
+        .join('');
     };
 
-    const formatInline = (rawText) => {
-      const codeTokens = [];
-      // 1. Escape all HTML characters first so user input can never inject tags or event handlers
-      let out = escapeHtml(rawText);
-
-      // 2. Isolate inline code spans before applying bold/italic/wikilink transforms
-      out = out.replace(/`([^`\n]+)`/g, (_, body) => {
-        const key = '@@CODE_' + codeTokens.length + '@@';
-        codeTokens.push('<code>' + body + '</code>');
-        return key;
-      });
-
-      out = out.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
-      out = out.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
-
-      // 3. Replace [[WikiLinks]] with indexed safe buttons (raw title stored in JS array, never interpolated unescaped)
-      out = out.replace(/\[\[([^\[\]\n]+)\]\]/g, (_, escapedLinkName) => {
-        const unescapedName = escapedLinkName
-          .replace(/&#39;/g, "'")
-          .replace(/&quot;/g, '"')
-          .replace(/&gt;/g, '>')
-          .replace(/&lt;/g, '<')
-          .replace(/&amp;/g, '&')
-          .trim();
-        const chipIdx = wikiChipTargets.length;
-        wikiChipTargets.push(unescapedName);
-        return '<span class="wiki-chip" data-wiki-idx="' + chipIdx + '">[[' + escapedLinkName.trim() + ']]</span>';
-      });
-
-      codeTokens.forEach((tok, i) => {
-        out = out.replace('@@CODE_' + i + '@@', tok);
-      });
-      return out;
-    };
-
-    lines.forEach((line) => {
-      if (line.trim().startsWith('```')) {
-        if (!inFence) {
-          closeList();
-          inFence = true;
-          fenceBuf = [];
-        } else {
-          html += '<pre><code>' + escapeHtml(fenceBuf.join('\n')) + '</code></pre>';
-          inFence = false;
-        }
-        return;
-      }
-      if (inFence) {
-        fenceBuf.push(line);
-        return;
-      }
-
-      const trimmed = line.trim();
-      if (!trimmed) {
-        closeList();
-        return;
-      }
-
-      if (trimmed.startsWith('### ')) {
-        closeList();
-        html += '<h3>' + formatInline(trimmed.slice(4)) + '</h3>';
-      } else if (trimmed.startsWith('## ')) {
-        closeList();
-        html += '<h2>' + formatInline(trimmed.slice(3)) + '</h2>';
-      } else if (trimmed.startsWith('# ')) {
-        closeList();
-        html += '<h1>' + formatInline(trimmed.slice(2)) + '</h1>';
-      } else if (/^[-*]\s+/.test(trimmed)) {
-        if (listType !== 'ul') {
-          closeList();
-          html += '<ul>';
-          listType = 'ul';
-        }
-        html += '<li>' + formatInline(trimmed.replace(/^[-*]\s+/, '')) + '</li>';
-      } else if (/^\d+\.\s+/.test(trimmed)) {
-        if (listType !== 'ol') {
-          closeList();
-          html += '<ol>';
-          listType = 'ol';
-        }
-        html += '<li>' + formatInline(trimmed.replace(/^\d+\.\s+/, '')) + '</li>';
-      } else {
-        closeList();
-        html += '<p>' + formatInline(trimmed) + '</p>';
-      }
-    });
-
-    closeList();
-    if (inFence) {
-      html += '<pre><code>' + escapeHtml(fenceBuf.join('\n')) + '</code></pre>';
-    }
-
-    studioMarkdownPreview.innerHTML =
-      html || '<p class="muted-caption">Empty system spec. Switch to Write mode to author notes.</p>';
-
-    studioMarkdownPreview.querySelectorAll('.wiki-chip').forEach((el) => {
-      const idx = Number(el.dataset.wikiIdx);
-      const targetTitle = wikiChipTargets[idx];
-      if (targetTitle) {
-        el.addEventListener('click', () => resolveWikiLink(targetTitle));
-      }
-    });
+    if (outChipsEl) outChipsEl.innerHTML = renderPillList(outgoing);
+    if (inChipsEl) inChipsEl.innerHTML = renderPillList(incoming);
   }
 
-  // [[WikiLink]] Autocomplete
-  function checkWikiAutocomplete() {
-    const pos = studioMarkdownInput.selectionStart;
-    const before = studioMarkdownInput.value.slice(0, pos);
-    const match = /\[\[([^\[\]\n]*)$/.exec(before);
-    if (!match) {
-      closeAutocomplete();
-      return;
-    }
+  setStudioEditorMode(mode) {
+    this.editorMode = mode;
+    const container = document.getElementById('studioEditorContainer');
+    const mdInput = document.getElementById('studioMarkdownInput');
+    const mdPreview = document.getElementById('studioMarkdownPreview');
 
-    const query = match[1].trim().toLowerCase();
-    const matches = store.vault.nodes
-      .filter((n) => n.id !== selectedNodeId && n.title.toLowerCase().includes(query))
-      .slice(0, 6);
-
-    const items = matches.map((n) => ({ create: false, node: n, label: n.title }));
-    if (query && !store.titleMap.has(query)) {
-      items.push({ create: true, rawTitle: match[1].trim(), label: '+ Sprout "' + match[1].trim() + '"' });
-    }
-
-    if (items.length === 0) {
-      closeAutocomplete();
-      return;
-    }
-
-    acState.open = true;
-    acState.items = items;
-    acState.index = 0;
-    acState.startPos = pos - match[0].length;
-    renderAutocomplete();
-  }
-
-  function renderAutocomplete() {
-    if (!acState.open) {
-      wikiAutocompleteMenu.classList.remove('open');
-      return;
-    }
-    wikiAutocompleteMenu.innerHTML = '';
-    acState.items.forEach((item, i) => {
-      const row = document.createElement('div');
-      row.className = 'ac-option' + (i === acState.index ? ' selected' : '');
-      if (item.create) {
-        const lbl = document.createElement('span');
-        lbl.textContent = item.label;
-        const kbd = document.createElement('span');
-        kbd.className = 'kbd-hint';
-        kbd.textContent = 'New';
-        row.appendChild(lbl);
-        row.appendChild(kbd);
-      } else {
-        const pal = getPalette(item.node.archetype);
-        const left = document.createElement('span');
-        left.style.cssText = 'display:flex; align-items:center; gap:7px;';
-        const dot = document.createElement('span');
-        dot.className = 'dot';
-        dot.style.background = pal.hex;
-        const lbl = document.createElement('span');
-        lbl.textContent = item.label;
-        left.appendChild(dot);
-        left.appendChild(lbl);
-
-        const tag = document.createElement('span');
-        tag.className = 'mono-dim';
-        tag.textContent = item.node.archetype;
-
-        row.appendChild(left);
-        row.appendChild(tag);
-      }
-      row.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        commitAutocomplete(item);
-      });
-      wikiAutocompleteMenu.appendChild(row);
+    document.querySelectorAll('#studioEditorModeBar .seg-tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.mode === mode);
     });
-    wikiAutocompleteMenu.classList.add('open');
-  }
 
-  function commitAutocomplete(item) {
-    const current = store.nodeMap.get(selectedNodeId);
-    if (!current) return;
+    if (!container || !mdInput || !mdPreview) return;
 
-    let linkedTitle = '';
-    if (item.create) {
-      const created = store.createNode({ title: item.rawTitle, parentId: current.id });
-      linkedTitle = created.title;
+    container.classList.toggle('split', mode === 'split');
+    if (mode === 'write') {
+      mdInput.style.display = 'block';
+      mdPreview.style.display = 'none';
+    } else if (mode === 'preview') {
+      mdInput.style.display = 'none';
+      mdPreview.style.display = 'block';
+      this.refreshMarkdownPreview(mdInput.value);
     } else {
-      linkedTitle = item.node.title;
-      renderer.burstNodePulses(item.node.id);
+      mdInput.style.display = 'block';
+      mdPreview.style.display = 'block';
+      this.refreshMarkdownPreview(mdInput.value);
     }
-
-    const val = studioMarkdownInput.value;
-    const cursor = studioMarkdownInput.selectionStart;
-    const head = val.slice(0, acState.startPos);
-    const tail = val.slice(cursor);
-    const inserted = '[[' + linkedTitle + ']]';
-
-    studioMarkdownInput.value = head + inserted + tail;
-    const nextPos = head.length + inserted.length;
-    studioMarkdownInput.setSelectionRange(nextPos, nextPos);
-    closeAutocomplete();
-
-    current.content = studioMarkdownInput.value;
-    current.updatedAt = new Date().toISOString();
-    store.reindex();
-    store.persistSoon();
-    refreshHudCounters();
-    renderSynapseChips(current);
-    if (editorMode !== 'write') renderMarkdownPreview();
   }
 
-  function closeAutocomplete() {
-    acState.open = false;
-    acState.items = [];
-    wikiAutocompleteMenu.classList.remove('open');
-  }
+  bindHudEvents() {
+    const searchInput = document.getElementById('quickSearchInput');
+    const searchDropdown = document.getElementById('quickSearchDropdown');
 
-  // AI Co-Designer Logic
-  function updateAiHeader() {
-    const node = store.nodeMap.get(selectedNodeId);
-    aiTargetNodeName.textContent = node ? node.title : 'Cxrpos Core';
-    const autoOn = Boolean(store.vault.settings.ai.autoSpawn);
-    aiAutoSpawnStatus.textContent = autoOn ? 'Auto-Spawn ON' : 'Manual Apply';
-    aiAutoSpawnStatus.style.color = autoOn ? '#ffffff' : '#a1a1aa';
-  }
-
-  function appendChatMessage(role, text, actions = []) {
-    const bubble = document.createElement('div');
-    bubble.className = 'chat-msg ' + role;
-    bubble.innerHTML = escapeHtml(text).replace(/\n/g, '<br>');
-
-    if (actions.length > 0) {
-      const bar = document.createElement('div');
-      bar.className = 'mutation-banner';
-      if (store.vault.settings.ai.autoSpawn) {
-        bar.textContent = 'Applied ' + actions.length + ' graph mutation(s)';
-      } else {
-        const lbl = document.createElement('span');
-        lbl.textContent = actions.length + ' mutation(s) ready';
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'btn-mono btn-xs';
-        btn.textContent = 'Apply to Graph';
-        btn.addEventListener('click', () => {
-          applyAiActions(actions);
-          btn.disabled = true;
-          btn.textContent = 'Applied';
-        });
-        bar.appendChild(lbl);
-        bar.appendChild(btn);
+    const renderSearchResults = (query) => {
+      if (!searchDropdown) return;
+      const q = String(query || '').trim().toLowerCase();
+      if (!q) {
+        searchDropdown.classList.remove('open');
+        searchDropdown.innerHTML = '';
+        return;
       }
-      bubble.appendChild(bar);
-    }
 
-    aiChatStream.appendChild(bubble);
-    aiChatStream.scrollTop = aiChatStream.scrollHeight;
-  }
+      const matches = this.store.vault.nodes
+        .filter(
+          (n) =>
+            n.title.toLowerCase().includes(q) ||
+            (n.archetype || '').toLowerCase().includes(q) ||
+            (n.tags || []).some((t) => t.toLowerCase().includes(q)) ||
+            (n.content || '').toLowerCase().includes(q)
+        )
+        .slice(0, 10);
 
-  function applyAiActions(actions) {
-    if (!Array.isArray(actions) || actions.length === 0) return;
-    store.pushHistory();
+      const itemsHtml = matches.map(
+        (m) =>
+          '<div class="search-item" data-node-id="' +
+          escapeHtml(m.id) +
+          '">' +
+          '<span>' +
+          escapeHtml(m.title) +
+          '</span>' +
+          '<span class="mono-dim">' +
+          escapeHtml(m.archetype) +
+          '</span>' +
+          '</div>'
+      );
 
-    const focus =
-      store.nodeMap.get(selectedNodeId) ||
-      store.titleMap.get('cxrpos core') ||
-      store.vault.nodes[0];
-
-    let spawnedCount = 0;
-    actions.forEach((act) => {
-      if (!act || !act.type) return;
-      if (act.type === 'create_note') {
-        const parent =
-          store.titleMap.get(String(act.parentTitle || '').trim().toLowerCase()) || focus;
-        const created = store.createNode({
-          title: act.title || 'AI Subsystem',
-          parentId: parent ? parent.id : null,
-          archetype: act.archetype || (parent ? parent.archetype : 'CODE'),
-          status: act.status || 'Idea',
-          tags: Array.isArray(act.tags) ? act.tags : ['ai-generated'],
-          content: act.content || '',
-          recordHistory: false
-        });
-        renderer.burstNodePulses(created.id);
-        spawnedCount++;
-      } else if (act.type === 'append_note') {
-        const target =
-          store.titleMap.get(String(act.targetTitle || '').trim().toLowerCase()) || focus;
-        if (target && act.appendContent) {
-          target.content = (target.content || '') + '\n' + act.appendContent;
-          target.updatedAt = new Date().toISOString();
-          renderer.burstNodePulses(target.id);
-        }
-      } else if (act.type === 'link_notes') {
-        const src = store.titleMap.get(String(act.sourceTitle || '').trim().toLowerCase());
-        const dst = store.titleMap.get(String(act.targetTitle || '').trim().toLowerCase());
-        if (src && dst && src.id !== dst.id && !src.content.includes('[[' + dst.title + ']]')) {
-          src.content += '\n- Linked dependency: [[' + dst.title + ']]';
-          src.updatedAt = new Date().toISOString();
-          renderer.burstNodePulses(src.id);
-        }
-      }
-    });
-
-    store.reindex();
-    store.persistSoon();
-    refreshHudCounters();
-    if (focus) {
-      renderer.burstNodePulses(focus.id);
-      if (selectedNodeId === focus.id) {
-        studioMarkdownInput.value = focus.content;
-        renderSynapseChips(focus);
-        if (editorMode !== 'write') renderMarkdownPreview();
-      }
-    }
-    if (spawnedCount > 0) {
-      showToast('AI Co-Designer spawned ' + spawnedCount + ' node(s)');
-    }
-  }
-
-  async function handleAiSubmit(presetPrompt = null) {
-    const prompt = String(presetPrompt || aiUserPrompt.value || '').trim();
-    if (!prompt || aiBusy) return;
-
-    aiUserPrompt.value = '';
-    appendChatMessage('user', prompt);
-    aiHistory.push({ role: 'user', content: prompt });
-
-    aiBusy = true;
-    telemetryDot.className = 'pulse-dot ai';
-    telemetryStatus.textContent = 'AI SYNTHESIZING...';
-
-    const thinkingEl = document.createElement('div');
-    thinkingEl.className = 'chat-msg assistant';
-    thinkingEl.textContent = 'Synthesizing architecture...';
-    aiChatStream.appendChild(thinkingEl);
-    aiChatStream.scrollTop = aiChatStream.scrollHeight;
-
-    const focus =
-      store.nodeMap.get(selectedNodeId) ||
-      store.titleMap.get('cxrpos core') ||
-      store.vault.nodes[0];
-
-    const neighbors = [];
-    if (focus) {
-      const ids = new Set(focus._backlinkIds || []);
-      if (focus.parentId) ids.add(focus.parentId);
-      (focus._outgoingTitles || []).forEach((t) => {
-        const dst = store.titleMap.get(t.toLowerCase());
-        if (dst) ids.add(dst.id);
-      });
-      ids.forEach((id) => {
-        const n = store.nodeMap.get(id);
-        if (n) {
-          neighbors.push({
-            title: n.title,
-            archetype: n.archetype,
-            status: n.status,
-            content: n.content
-          });
-        }
-      });
-    }
-
-    try {
-      const result = await queryAiCoDesigner({
-        prompt,
-        activeNode: focus
-          ? {
-              title: focus.title,
-              archetype: focus.archetype,
-              status: focus.status,
-              tags: focus.tags,
-              content: focus.content
-            }
-          : null,
-        neighborNodes: neighbors,
-        history: aiHistory,
-        aiConfig: store.vault.settings.ai
-      });
-
-      thinkingEl.remove();
-      aiHistory.push({ role: 'assistant', content: result.reply });
-      appendChatMessage('assistant', result.reply, result.actions);
-
-      if (result.actions.length > 0 && store.vault.settings.ai.autoSpawn) {
-        applyAiActions(result.actions);
-      }
-    } catch (err) {
-      thinkingEl.remove();
-      appendChatMessage('assistant', 'Error: ' + (err?.message || 'AI request failed.'));
-    } finally {
-      aiBusy = false;
-      telemetryDot.className = 'pulse-dot';
-      telemetryStatus.textContent = 'LOCAL-FIRST • ZERO-TELEMETRY';
-    }
-  }
-
-  // Quick Search & Command Palette
-  function renderQuickSearch(rawQuery) {
-    const q = String(rawQuery || '').trim().toLowerCase();
-    const matches = store.vault.nodes
-      .filter((n) => {
-        if (!q) return true;
-        return (
-          n.title.toLowerCase().includes(q) ||
-          n.archetype.toLowerCase().includes(q) ||
-          (n.tags || []).some((t) => t.toLowerCase().includes(q))
+      if (!this.store.getNodeByTitle(query.trim())) {
+        itemsHtml.push(
+          '<div class="search-item" data-spawn-title="' +
+            escapeHtml(query.trim()) +
+            '">' +
+            '<span>+ Spawn System: <strong>' +
+            escapeHtml(query.trim()) +
+            '</strong></span>' +
+            '<span class="mono-dim">NEW</span>' +
+            '</div>'
         );
-      })
-      .slice(0, 8);
-
-    quickSearchDropdown.innerHTML = '';
-    matches.forEach((n) => {
-      const pal = getPalette(n.archetype);
-      const row = document.createElement('div');
-      row.className = 'search-item';
-
-      const left = document.createElement('span');
-      left.style.cssText = 'display:flex; align-items:center; gap:8px; min-width:0;';
-      const dot = document.createElement('span');
-      dot.className = 'dot';
-      dot.style.background = pal.hex;
-      const lbl = document.createElement('span');
-      lbl.style.cssText = 'overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
-      lbl.textContent = n.title;
-      left.appendChild(dot);
-      left.appendChild(lbl);
-
-      const arch = document.createElement('span');
-      arch.className = 'mono-dim';
-      arch.textContent = n.archetype;
-
-      row.appendChild(left);
-      row.appendChild(arch);
-      row.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        quickSearchInput.value = '';
-        quickSearchDropdown.classList.remove('open');
-        selectNode(n.id, true);
-      });
-      quickSearchDropdown.appendChild(row);
-    });
-
-    if (q && !store.titleMap.has(q)) {
-      const createRow = document.createElement('div');
-      createRow.className = 'search-item';
-      createRow.style.borderTop = '1px solid var(--border-hairline)';
-
-      const lbl = document.createElement('span');
-      lbl.textContent = '+ Spawn "' + rawQuery.trim() + '"';
-      const hint = document.createElement('span');
-      hint.className = 'kbd-hint';
-      hint.textContent = 'Enter';
-
-      createRow.appendChild(lbl);
-      createRow.appendChild(hint);
-      createRow.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        const created = store.createNode({ title: rawQuery.trim(), parentId: selectedNodeId });
-        quickSearchInput.value = '';
-        quickSearchDropdown.classList.remove('open');
-        selectNode(created.id, true);
-      });
-      quickSearchDropdown.appendChild(createRow);
-    }
-
-    quickSearchDropdown.classList.add('open');
-  }
-
-  // Context Pack Compiler
-  function refreshContextPack() {
-    const md = store.compileMasterContextPack(contextScope, selectedNodeId);
-    contextPackTextarea.value = md;
-    contextTokenBadge.textContent = '~' + Math.ceil(md.length / 4).toLocaleString() + ' tokens';
-  }
-
-  // Settings Sync
-  function syncSettingsToForm() {
-    const ai = store.vault.settings.ai;
-    const op = store.vault.settings.optics;
-
-    document.getElementById('setAiProvider').value = ai.provider || 'gemini';
-    document.getElementById('setAiModel').value = ai.model || '';
-    document.getElementById('setAiKey').value = ai.apiKey || '';
-    document.getElementById('setAiEndpoint').value = ai.baseUrl || '';
-    document.getElementById('setAiTemp').value = ai.temperature ?? 0.65;
-    document.getElementById('lblAiTemp').textContent = document.getElementById('setAiTemp').value;
-    document.getElementById('setAiAutoSpawn').checked = Boolean(ai.autoSpawn);
-
-    document.getElementById('setOpticAura').value = op.auraScale ?? 1.30;
-    document.getElementById('lblOpticAura').textContent = document.getElementById('setOpticAura').value;
-    document.getElementById('setOpticTendril').value = op.tendrilOpacity ?? 0.82;
-    document.getElementById('lblOpticTendril').textContent = document.getElementById('setOpticTendril').value;
-    document.getElementById('setOpticPacket').value = op.packetSpeed ?? 1.10;
-    document.getElementById('lblOpticPacket').textContent = document.getElementById('setOpticPacket').value;
-    document.getElementById('setOpticRepulsion').value = op.repulsionForce ?? 900;
-    document.getElementById('lblOpticRepulsion').textContent = document.getElementById('setOpticRepulsion').value;
-  }
-
-  function readSettingsFromForm() {
-    store.vault.settings.ai = {
-      provider: document.getElementById('setAiProvider').value,
-      model: document.getElementById('setAiModel').value.trim(),
-      apiKey: document.getElementById('setAiKey').value.trim(),
-      baseUrl: document.getElementById('setAiEndpoint').value.trim(),
-      temperature: parseFloat(document.getElementById('setAiTemp').value) || 0.65,
-      autoSpawn: document.getElementById('setAiAutoSpawn').checked
-    };
-    store.vault.settings.optics = {
-      ...store.vault.settings.optics,
-      auraScale: parseFloat(document.getElementById('setOpticAura').value) || 1.30,
-      tendrilOpacity: parseFloat(document.getElementById('setOpticTendril').value) || 0.82,
-      packetSpeed: parseFloat(document.getElementById('setOpticPacket').value) || 1.10,
-      repulsionForce: parseFloat(document.getElementById('setOpticRepulsion').value) || 900
-    };
-    updateAiHeader();
-  }
-
-  // Wire UI Event Listeners
-  document.querySelectorAll('#layoutModeGroup .seg-tab').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const mode = btn.dataset.layout;
-      document.querySelectorAll('#layoutModeGroup .seg-tab').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      physics.setLayoutMode(mode);
-      store.persistSoon();
-      setTimeout(() => renderer.fitOverview(), 120);
-      showToast('Layout: ' + btn.textContent.trim());
-    });
-  });
-
-  document.getElementById('btnFitGraph').addEventListener('click', () => renderer.fitOverview());
-  btnUndo.addEventListener('click', () => {
-    if (store.undo()) showToast('Undid last graph change');
-  });
-  btnRedo.addEventListener('click', () => {
-    if (store.redo()) showToast('Redid graph change');
-  });
-
-  quickSearchInput.addEventListener('focus', () => renderQuickSearch(quickSearchInput.value));
-  quickSearchInput.addEventListener('input', () => renderQuickSearch(quickSearchInput.value));
-  quickSearchInput.addEventListener('blur', () => setTimeout(() => quickSearchDropdown.classList.remove('open'), 150));
-  quickSearchInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      const q = quickSearchInput.value.trim();
-      if (!q) return;
-      const existing = store.titleMap.get(q.toLowerCase());
-      if (existing) {
-        selectNode(existing.id, true);
-      } else {
-        const created = store.createNode({ title: q, parentId: selectedNodeId });
-        selectNode(created.id, true);
       }
-      quickSearchInput.value = '';
-      quickSearchDropdown.classList.remove('open');
-      quickSearchInput.blur();
-    } else if (e.key === 'Escape') {
-      quickSearchDropdown.classList.remove('open');
-      quickSearchInput.blur();
-    }
-  });
 
-  document.getElementById('btnSpawnNode').addEventListener('click', () => {
-    const created = store.createNode({
-      title: 'System ' + (store.vault.nodes.length + 1),
-      parentId: selectedNodeId
-    });
-    selectNode(created.id, true);
-    studioTitleInput.focus();
-    studioTitleInput.select();
-  });
+      searchDropdown.innerHTML = itemsHtml.join('');
+      searchDropdown.classList.add('open');
+    };
 
-  // Studio Drawer Events
-  document.getElementById('btnCloseStudioDrawer').addEventListener('click', () => {
-    studioDrawer.classList.remove('open');
-    selectedNodeId = null;
-    renderer.selectedNodeId = null;
-    updateAiHeader();
-  });
+    searchInput?.addEventListener('input', (e) => renderSearchResults(e.target.value));
+    searchInput?.addEventListener('focus', (e) => renderSearchResults(e.target.value));
 
-  // Manual-Only Pin Button inside Note Studio
-  btnTogglePinNode.addEventListener('click', () => {
-    if (!selectedNodeId) return;
-    const pinned = store.toggleNodePin(selectedNodeId);
-    updatePinButtonUi(pinned);
-    showToast(pinned ? 'Node coordinates pinned' : 'Node unpinned (live physics active)');
-  });
-
-  btnDeleteNode.addEventListener('click', () => {
-    if (!selectedNodeId) return;
-    if (!deleteArmed) {
-      deleteArmed = true;
-      btnDeleteNode.textContent = 'Confirm?';
-      setTimeout(() => {
-        deleteArmed = false;
-        btnDeleteNode.textContent = 'Delete';
-      }, 2800);
-      return;
-    }
-    const removed = store.deleteNode(selectedNodeId);
-    if (removed) {
-      showToast('Deleted "' + removed.title + '"');
-    }
-  });
-
-  studioTitleInput.addEventListener('change', () => {
-    if (!selectedNodeId) return;
-    const res = store.renameNode(selectedNodeId, studioTitleInput.value);
-    if (!res.ok && res.error) {
-      showToast(res.error);
-      const current = store.nodeMap.get(selectedNodeId);
-      if (current) studioTitleInput.value = current.title;
-    }
-  });
-
-  const syncTagsAndEngine = () => {
-    const node = store.nodeMap.get(selectedNodeId);
-    if (!node) return;
-    const clean = studioTagsInput.value
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s && !s.toLowerCase().startsWith('engine:'));
-    if (studioEngineSelect.value) {
-      clean.unshift('engine:' + studioEngineSelect.value);
-    }
-    node.tags = clean;
-    node.updatedAt = new Date().toISOString();
-    store.persistSoon();
-  };
-
-  studioEngineSelect.addEventListener('change', syncTagsAndEngine);
-  studioTagsInput.addEventListener('input', syncTagsAndEngine);
-
-  studioMarkdownInput.addEventListener('input', () => {
-    const node = store.nodeMap.get(selectedNodeId);
-    if (!node) return;
-    node.content = studioMarkdownInput.value;
-    node.updatedAt = new Date().toISOString();
-    checkWikiAutocomplete();
-    const sprouted = store.autoSpawnMissingWikiLinks(node);
-    if (sprouted.length > 0) {
-      showToast('Sprouted "' + sprouted[sprouted.length - 1].title + '"');
-    }
-    store.reindex();
-    store.persistSoon();
-    refreshHudCounters();
-    renderSynapseChips(node);
-    renderer.burstNodePulses(node.id);
-    if (editorMode === 'split') renderMarkdownPreview();
-  });
-
-  studioMarkdownInput.addEventListener('keydown', (e) => {
-    if (!acState.open) return;
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      acState.index = (acState.index + 1) % acState.items.length;
-      renderAutocomplete();
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      acState.index = (acState.index - 1 + acState.items.length) % acState.items.length;
-      renderAutocomplete();
-    } else if (e.key === 'Enter' || e.key === 'Tab') {
-      e.preventDefault();
-      commitAutocomplete(acState.items[acState.index]);
-    } else if (e.key === 'Escape') {
-      closeAutocomplete();
-    }
-  });
-
-  document.querySelectorAll('#studioEditorModeBar .seg-tab').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      editorMode = btn.dataset.mode;
-      document.querySelectorAll('#studioEditorModeBar .seg-tab').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-
-      studioEditorContainer.classList.toggle('split', editorMode === 'split');
-      if (editorMode === 'write') {
-        studioMarkdownInput.style.display = 'block';
-        studioMarkdownPreview.style.display = 'none';
-      } else if (editorMode === 'preview') {
-        studioMarkdownInput.style.display = 'none';
-        studioMarkdownPreview.style.display = 'block';
-        renderMarkdownPreview();
-      } else {
-        studioMarkdownInput.style.display = 'block';
-        studioMarkdownPreview.style.display = 'block';
-        renderMarkdownPreview();
+    searchInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        searchDropdown?.classList.remove('open');
+        searchInput.blur();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const firstItem = searchDropdown?.querySelector('.search-item');
+        if (firstItem) firstItem.click();
       }
     });
-  });
 
-  // AI Drawer Events
-  document.getElementById('btnToggleAiDrawer').addEventListener('click', () => {
-    aiDrawer.classList.toggle('open');
-    document.getElementById('btnToggleAiDrawer').classList.toggle('active', aiDrawer.classList.contains('open'));
-    updateAiHeader();
-  });
+    searchDropdown?.addEventListener('click', (e) => {
+      const item = e.target.closest('.search-item');
+      if (!item) return;
+      if (item.dataset.nodeId) {
+        this.renderer.burstNodePulses(item.dataset.nodeId);
+        this.selectNode(item.dataset.nodeId, { openStudio: true, focus: true });
+      } else if (item.dataset.spawnTitle) {
+        this.spawnConnectedNode(item.dataset.spawnTitle);
+      }
+      if (searchInput) searchInput.value = '';
+      searchDropdown.classList.remove('open');
+    });
 
-  document.getElementById('btnCloseAiDrawer').addEventListener('click', () => {
-    aiDrawer.classList.remove('open');
-    document.getElementById('btnToggleAiDrawer').classList.remove('active');
-  });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-box')) {
+        searchDropdown?.classList.remove('open');
+      }
+    });
 
-  document.getElementById('btnClearAiChat').addEventListener('click', () => {
-    aiHistory.length = 0;
-    aiChatStream.innerHTML = '<div class="chat-msg assistant">Session cleared. Select any node to continue architecting.</div>';
-  });
+    document.querySelectorAll('#layoutModeGroup .seg-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.physics.setLayoutMode(btn.dataset.layout);
+        this.store.saveToStorage();
+        this.syncLayoutButtons();
+        this.renderer.fitOverview();
+      });
+    });
 
-  document.querySelectorAll('#aiPresetGrid .preset-chip').forEach((chip) => {
-    chip.addEventListener('click', () => handleAiSubmit(chip.dataset.prompt));
-  });
+    document.getElementById('btnFitGraph')?.addEventListener('click', () => {
+      this.renderer.fitOverview();
+    });
 
-  document.getElementById('btnSendAiPrompt').addEventListener('click', () => handleAiSubmit());
-  aiUserPrompt.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleAiSubmit();
+    document.getElementById('btnUndo')?.addEventListener('click', () => {
+      if (this.store.undo()) {
+        this.physics.syncSpineChains();
+        this.updateTelemetryAndHistory();
+        if (this.selectedNodeId) {
+          const current =
+            this.store.getNodeById(this.selectedNodeId) || this.store.vault.nodes[0];
+          if (current) this.selectNode(current.id, { openStudio: this.isStudioOpen(), focus: false });
+        }
+        this.showToast('Undo applied');
+      }
+    });
+
+    document.getElementById('btnRedo')?.addEventListener('click', () => {
+      if (this.store.redo()) {
+        this.physics.syncSpineChains();
+        this.updateTelemetryAndHistory();
+        if (this.selectedNodeId) {
+          const current =
+            this.store.getNodeById(this.selectedNodeId) || this.store.vault.nodes[0];
+          if (current) this.selectNode(current.id, { openStudio: this.isStudioOpen(), focus: false });
+        }
+        this.showToast('Redo applied');
+      }
+    });
+
+    document.getElementById('btnSpawnNode')?.addEventListener('click', () => {
+      const num = this.store.vault.nodes.length + 1;
+      this.spawnConnectedNode('System Module ' + num);
+    });
+  }
+
+  spawnConnectedNode(title) {
+    this.store.pushHistory();
+    const parent =
+      (this.selectedNodeId && this.store.getNodeById(this.selectedNodeId)) ||
+      this.store.vault.nodes[0];
+
+    const created = this.store.createNode({
+      title,
+      parentId: parent ? parent.id : null,
+      archetype: parent && parent.depth > 0 ? parent.archetype : 'SYS',
+      status: 'Planned',
+      engine: parent ? parent.engine : ''
+    });
+
+    if (parent) {
+      this.store.linkNodes(parent.id, created.id);
     }
-  });
 
-  // Context Pack Modal
-  document.getElementById('btnOpenContextPack').addEventListener('click', () => {
-    refreshContextPack();
-    contextPackModal.classList.add('open');
-  });
+    this.physics.syncSpineChains();
+    this.updateTelemetryAndHistory();
+    this.renderer.burstNodePulses(created.id);
+    this.selectNode(created.id, { openStudio: true, focus: true });
+    this.showToast('Spawned [[' + created.title + ']]');
+  }
 
-  document.getElementById('btnCloseContextPack').addEventListener('click', () => {
-    contextPackModal.classList.remove('open');
-  });
-
-  contextPackModal.addEventListener('click', (e) => {
-    if (e.target === contextPackModal) contextPackModal.classList.remove('open');
-  });
-
-  document.querySelectorAll('#contextScopeBar .seg-tab').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      contextScope = btn.dataset.scope;
-      document.querySelectorAll('#contextScopeBar .seg-tab').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      refreshContextPack();
+  bindStudioEvents() {
+    document.getElementById('btnCloseStudioDrawer')?.addEventListener('click', () => {
+      document.getElementById('studioDrawer')?.classList.remove('open');
     });
-  });
 
-  document.getElementById('btnCopyContextPack').addEventListener('click', () => {
-    navigator.clipboard.writeText(contextPackTextarea.value).then(() => {
-      showToast('Copied MASTER_CONTEXT.md to clipboard');
+    document.getElementById('btnTogglePinNode')?.addEventListener('click', () => {
+      if (!this.selectedNodeId) return;
+      const isPinned = this.store.togglePinNode(this.selectedNodeId);
+      const node = this.store.getNodeById(this.selectedNodeId);
+      if (node) this.populateStudioDrawer(node);
+      this.updateTelemetryAndHistory();
+      this.showToast(isPinned ? 'Node pinned manually' : 'Node unpinned');
     });
-  });
 
-  document.getElementById('btnDownloadContextPack').addEventListener('click', () => {
-    const blob = new Blob([contextPackTextarea.value], { type: 'text/markdown' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'MASTER_CONTEXT.md';
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Downloaded MASTER_CONTEXT.md');
-  });
-
-  // Settings Modal
-  document.getElementById('btnOpenSettings').addEventListener('click', () => {
-    syncSettingsToForm();
-    settingsModal.classList.add('open');
-  });
-
-  document.getElementById('btnCloseSettings').addEventListener('click', () => {
-    settingsModal.classList.remove('open');
-  });
-
-  settingsModal.addEventListener('click', (e) => {
-    if (e.target === settingsModal) settingsModal.classList.remove('open');
-  });
-
-  document.querySelectorAll('#settingsTabBar .seg-tab').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('#settingsTabBar .seg-tab').forEach((t) => t.classList.remove('active'));
-      tab.classList.add('active');
-      document.querySelectorAll('.settings-section').forEach((s) => s.classList.remove('active'));
-      document.getElementById('stab-' + tab.dataset.stab).classList.add('active');
+    document.getElementById('btnDeleteNode')?.addEventListener('click', () => {
+      if (!this.selectedNodeId) return;
+      if (this.store.vault.nodes.length <= 1) {
+        this.showToast('Cannot delete the final Soma root node');
+        return;
+      }
+      const victim = this.store.getNodeById(this.selectedNodeId);
+      const nextId = victim?.parentId || this.store.vault.nodes[0]?.id;
+      if (this.store.deleteNode(this.selectedNodeId)) {
+        this.physics.syncSpineChains();
+        this.updateTelemetryAndHistory();
+        const fallback = this.store.getNodeById(nextId) || this.store.vault.nodes[0];
+        if (fallback) {
+          this.selectNode(fallback.id, { openStudio: true, focus: true });
+        }
+        this.showToast('Deleted node');
+      }
     });
-  });
 
-  document.getElementById('setAiProvider').addEventListener('change', (e) => {
-    const preset = AI_PROVIDER_PRESETS[e.target.value];
-    if (preset) {
-      document.getElementById('setAiModel').value = preset.model;
-      document.getElementById('setAiEndpoint').value = preset.baseUrl;
-    }
-  });
-
-  [
-    ['setAiTemp', 'lblAiTemp'],
-    ['setOpticAura', 'lblOpticAura'],
-    ['setOpticTendril', 'lblOpticTendril'],
-    ['setOpticPacket', 'lblOpticPacket'],
-    ['setOpticRepulsion', 'lblOpticRepulsion']
-  ].forEach(([inputId, labelId]) => {
-    document.getElementById(inputId).addEventListener('input', (e) => {
-      document.getElementById(labelId).textContent = e.target.value;
-      readSettingsFromForm();
+    const titleInput = document.getElementById('studioTitleInput');
+    titleInput?.addEventListener('change', (e) => {
+      if (!this.selectedNodeId) return;
+      const updated = this.store.updateNode(
+        this.selectedNodeId,
+        { title: e.target.value },
+        { recordHistory: true, autoCreateWikiLinks: false }
+      );
+      if (updated) {
+        this.populateStudioDrawer(updated);
+        this.updateTelemetryAndHistory();
+      }
     });
-  });
 
-  document.getElementById('btnSaveSettings').addEventListener('click', () => {
-    readSettingsFromForm();
-    store.persistNow();
-    settingsModal.classList.remove('open');
-    showToast('Settings saved');
-  });
+    document.getElementById('studioArchetypePills')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.arch-tag-btn');
+      if (!btn || !this.selectedNodeId) return;
+      const updated = this.store.updateNode(
+        this.selectedNodeId,
+        { archetype: btn.dataset.arch },
+        { recordHistory: true, autoCreateWikiLinks: false }
+      );
+      if (updated) {
+        this.populateStudioDrawer(updated);
+        this.updateTelemetryAndHistory();
+      }
+    });
 
-  // Vault Backup & Reset
-  document.getElementById('btnExportJson').addEventListener('click', () => {
-    const blob = new Blob([store.exportVaultJson()], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'cxrpos-vault-' + new Date().toISOString().slice(0, 10) + '.json';
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Exported CXRPOS JSON');
-  });
+    document.getElementById('studioStatusPills')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.status-tag-btn');
+      if (!btn || !this.selectedNodeId) return;
+      const updated = this.store.updateNode(
+        this.selectedNodeId,
+        { status: btn.dataset.status },
+        { recordHistory: true, autoCreateWikiLinks: false }
+      );
+      if (updated) {
+        this.populateStudioDrawer(updated);
+        this.updateTelemetryAndHistory();
+      }
+    });
 
-  document.getElementById('btnImportJson').addEventListener('click', () => {
-    document.getElementById('inputImportJson').click();
-  });
+    document.getElementById('studioEngineSelect')?.addEventListener('change', (e) => {
+      if (!this.selectedNodeId) return;
+      this.store.updateNode(
+        this.selectedNodeId,
+        { engine: e.target.value },
+        { recordHistory: true, autoCreateWikiLinks: false }
+      );
+      this.updateTelemetryAndHistory();
+    });
 
-  document.getElementById('inputImportJson').addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
+    document.getElementById('studioTagsInput')?.addEventListener('change', (e) => {
+      if (!this.selectedNodeId) return;
+      const tags = e.target.value
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
+      this.store.updateNode(
+        this.selectedNodeId,
+        { tags },
+        { recordHistory: true, autoCreateWikiLinks: false }
+      );
+      this.updateTelemetryAndHistory();
+    });
+
+    document.querySelectorAll('#studioEditorModeBar .seg-tab').forEach((btn) => {
+      btn.addEventListener('click', () => this.setStudioEditorMode(btn.dataset.mode));
+    });
+
+    const mdInput = document.getElementById('studioMarkdownInput');
+    const acMenu = document.getElementById('wikiAutocompleteMenu');
+
+    const closeWikiAutocomplete = () => {
+      acMenu?.classList.remove('open');
+      this.acMatches = [];
+      this.acSelectedIndex = 0;
+    };
+
+    const insertWikiCompletion = (targetTitle) => {
+      if (!mdInput) return;
+      const pos = mdInput.selectionStart || 0;
+      const before = mdInput.value.slice(0, pos);
+      const after = mdInput.value.slice(pos);
+      const openIdx = before.lastIndexOf('[[');
+      if (openIdx === -1) return;
+
+      const suffix = after.startsWith(']]') ? after.slice(2) : after;
+      const nextValue = before.slice(0, openIdx) + '[[' + targetTitle + ']]' + suffix;
+      mdInput.value = nextValue;
+      const newCursor = openIdx + targetTitle.length + 4;
+      mdInput.setSelectionRange(newCursor, newCursor);
+      closeWikiAutocomplete();
+
+      if (this.selectedNodeId) {
+        const updated = this.store.updateNode(
+          this.selectedNodeId,
+          { content: nextValue },
+          { recordHistory: true, autoCreateWikiLinks: true }
+        );
+        if (updated) {
+          this.physics.syncSpineChains();
+          this.refreshMarkdownPreview(nextValue);
+          this.refreshSynapseChips(updated.id);
+          this.updateTelemetryAndHistory();
+        }
+      }
+    };
+
+    mdInput?.addEventListener('input', () => {
+      if (!this.selectedNodeId) return;
+      const val = mdInput.value;
+
+      // Live preview and non-spawning save while typing
+      this.store.updateNode(
+        this.selectedNodeId,
+        { content: val },
+        { recordHistory: false, autoCreateWikiLinks: false }
+      );
+      this.refreshMarkdownPreview(val);
+      this.refreshSynapseChips(this.selectedNodeId);
+      this.physics.syncSpineChains();
+      this.updateTelemetryAndHistory();
+
+      // Check for [[WikiLink autocomplete trigger
+      const pos = mdInput.selectionStart || 0;
+      const before = val.slice(0, pos);
+      const match = before.match(/\[\[([^\[\]\r\n]*)$/);
+      if (match && acMenu) {
+        const query = match[1].toLowerCase();
+        this.acMatches = this.store.vault.nodes
+          .filter((n) => n.id !== this.selectedNodeId && n.title.toLowerCase().includes(query))
+          .slice(0, 8);
+        this.acSelectedIndex = 0;
+
+        if (this.acMatches.length > 0) {
+          acMenu.innerHTML = this.acMatches
+            .map(
+              (m, idx) =>
+                '<div class="ac-option' +
+                (idx === 0 ? ' selected' : '') +
+                '" data-ac-title="' +
+                escapeHtml(m.title) +
+                '">' +
+                '<span>' +
+                escapeHtml(m.title) +
+                '</span>' +
+                '<span class="mono-dim">' +
+                escapeHtml(m.archetype) +
+                '</span>' +
+                '</div>'
+            )
+            .join('');
+          acMenu.classList.add('open');
+        } else {
+          closeWikiAutocomplete();
+        }
+      } else {
+        closeWikiAutocomplete();
+      }
+    });
+
+    mdInput?.addEventListener('keydown', (e) => {
+      if (!acMenu || !acMenu.classList.contains('open') || this.acMatches.length === 0) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        this.acSelectedIndex = (this.acSelectedIndex + 1) % this.acMatches.length;
+        acMenu.querySelectorAll('.ac-option').forEach((el, idx) => {
+          el.classList.toggle('selected', idx === this.acSelectedIndex);
+        });
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        this.acSelectedIndex =
+          (this.acSelectedIndex - 1 + this.acMatches.length) % this.acMatches.length;
+        acMenu.querySelectorAll('.ac-option').forEach((el, idx) => {
+          el.classList.toggle('selected', idx === this.acSelectedIndex);
+        });
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        const chosen = this.acMatches[this.acSelectedIndex];
+        if (chosen) insertWikiCompletion(chosen.title);
+      } else if (e.key === 'Escape') {
+        closeWikiAutocomplete();
+      }
+    });
+
+    mdInput?.addEventListener('blur', () => {
+      setTimeout(closeWikiAutocomplete, 140);
+      if (!this.selectedNodeId) return;
+      const beforeCount = this.store.vault.nodes.length;
+      const updated = this.store.updateNode(
+        this.selectedNodeId,
+        { content: mdInput.value },
+        { recordHistory: true, autoCreateWikiLinks: true }
+      );
+      if (updated) {
+        this.physics.syncSpineChains();
+        this.refreshSynapseChips(updated.id);
+        this.updateTelemetryAndHistory();
+        const spawnedCount = this.store.vault.nodes.length - beforeCount;
+        if (spawnedCount > 0) {
+          this.showToast('Auto-spawned ' + spawnedCount + ' linked node(s)');
+        }
+      }
+    });
+
+    acMenu?.addEventListener('mousedown', (e) => {
+      const opt = e.target.closest('.ac-option');
+      if (opt && opt.dataset.acTitle) {
+        e.preventDefault();
+        insertWikiCompletion(opt.dataset.acTitle);
+      }
+    });
+
+    document.getElementById('studioMarkdownPreview')?.addEventListener('click', (e) => {
+      const chip = e.target.closest('.wiki-chip');
+      if (!chip) return;
+      const targetTitle = chip.dataset.wikiTarget;
+      let targetNode = this.store.getNodeByTitle(targetTitle);
+      if (!targetNode && targetTitle) {
+        targetNode = this.store.createNode({
+          title: targetTitle,
+          parentId: this.selectedNodeId
+        });
+        this.physics.syncSpineChains();
+        this.updateTelemetryAndHistory();
+      }
+      if (targetNode) {
+        this.renderer.burstNodePulses(targetNode.id);
+        this.selectNode(targetNode.id, { openStudio: true, focus: true });
+      }
+    });
+
+    const handleSynapseJump = (e) => {
+      const pill = e.target.closest('.synapse-pill');
+      if (!pill || !pill.dataset.jumpId) return;
+      this.renderer.burstNodePulses(pill.dataset.jumpId);
+      this.selectNode(pill.dataset.jumpId, { openStudio: true, focus: true });
+    };
+
+    document.getElementById('outgoingLinkChips')?.addEventListener('click', handleSynapseJump);
+    document.getElementById('incomingLinkChips')?.addEventListener('click', handleSynapseJump);
+  }
+
+  bindAiDrawerEvents() {
+    const aiDrawer = document.getElementById('aiDrawer');
+    const promptInput = document.getElementById('aiUserPrompt');
+    const chatStream = document.getElementById('aiChatStream');
+    const telemetryDot = document.getElementById('telemetryDot');
+    const telemetryStatus = document.getElementById('telemetryStatus');
+
+    document.getElementById('btnToggleAiDrawer')?.addEventListener('click', () => {
+      aiDrawer?.classList.toggle('open');
+    });
+
+    document.getElementById('btnCloseAiDrawer')?.addEventListener('click', () => {
+      aiDrawer?.classList.remove('open');
+    });
+
+    document.getElementById('btnClearAiChat')?.addEventListener('click', () => {
+      this.aiChatHistory = [];
+      if (chatStream) {
+        chatStream.innerHTML =
+          '<div class="chat-msg assistant"><strong>CXRPOS Co-Designer</strong> memory cleared. Select any node on the dendritic tree and choose a generator above or send a custom prompt.</div>';
+      }
+    });
+
+    const appendChatBubble = (role, htmlContent) => {
+      if (!chatStream) return;
+      const div = document.createElement('div');
+      div.className = 'chat-msg ' + role;
+      div.innerHTML = htmlContent;
+      chatStream.appendChild(div);
+      chatStream.scrollTop = chatStream.scrollHeight;
+    };
+
+    const runAiPrompt = async (rawPrompt) => {
+      const prompt = String(rawPrompt || '').trim();
+      if (!prompt || this.isAiBusy) return;
+
+      this.isAiBusy = true;
+      if (promptInput) promptInput.value = '';
+      appendChatBubble('user', escapeHtml(prompt));
+
+      if (telemetryDot) telemetryDot.classList.add('ai');
+      if (telemetryStatus) telemetryStatus.textContent = 'AI SYNTHESIZING • CLIENT TLS';
+
+      const activeNode =
+        (this.selectedNodeId && this.store.getNodeById(this.selectedNodeId)) ||
+        this.store.vault.nodes[0];
+      const neighbors = activeNode ? this.store.getNeighbors(activeNode.id).all : [];
+
       try {
-        store.importVaultJson(reader.result);
-        syncSettingsToForm();
-        renderer.fitOverview();
-        settingsModal.classList.remove('open');
-        showToast('Imported ' + store.vault.nodes.length + ' nodes');
+        const result = await queryAiCoDesigner({
+          prompt,
+          activeNode,
+          neighborNodes: neighbors,
+          history: this.aiChatHistory,
+          aiConfig: this.store.vault.settings.ai
+        });
+
+        this.aiChatHistory.push({ role: 'user', content: prompt });
+        this.aiChatHistory.push({ role: 'assistant', content: result.reply });
+
+        let bannerHtml = '';
+        if (
+          Array.isArray(result.actions) &&
+          result.actions.length > 0 &&
+          this.store.vault.settings.ai.autoSpawn
+        ) {
+          const applied = this.store.applyAiActions(
+            result.actions,
+            activeNode ? activeNode.id : null
+          );
+          this.physics.syncSpineChains();
+          this.updateTelemetryAndHistory();
+
+          if (applied.created.length > 0) {
+            const newest = applied.created[applied.created.length - 1];
+            this.renderer.burstNodePulses(newest.id);
+            this.selectNode(newest.id, { openStudio: true, focus: true });
+          } else if (activeNode) {
+            this.populateStudioDrawer(activeNode);
+          }
+
+          const totalOps =
+            applied.created.length + applied.updated.length + applied.linked.length;
+          if (totalOps > 0) {
+            bannerHtml =
+              '<div class="mutation-banner">' +
+              '<span>Graph Mutated: +' +
+              applied.created.length +
+              ' nodes · ' +
+              applied.updated.length +
+              ' updated · ' +
+              applied.linked.length +
+              ' links</span>' +
+              '</div>';
+          }
+        }
+
+        appendChatBubble('assistant', renderSafeMarkdown(result.reply) + bannerHtml);
       } catch (err) {
-        showToast(err?.message || 'Import failed');
+        appendChatBubble(
+          'assistant',
+          '<strong>Connection Notice:</strong> ' + escapeHtml(err?.message || 'Request failed.')
+        );
+      } finally {
+        this.isAiBusy = false;
+        if (telemetryDot) telemetryDot.classList.remove('ai');
+        if (telemetryStatus) telemetryStatus.textContent = 'LOCAL-FIRST • ZERO-TELEMETRY';
       }
     };
-    reader.readAsText(file);
-    e.target.value = '';
-  });
 
-  document.getElementById('btnResetBlueprint').addEventListener('click', () => {
-    store.resetBlueprint(false);
-    selectNode(store.vault.nodes[0].id, false);
-    renderer.fitOverview();
-    settingsModal.classList.remove('open');
-    showToast('Restored Game-Dev Blueprint');
-  });
+    document.getElementById('btnSendAiPrompt')?.addEventListener('click', () => {
+      runAiPrompt(promptInput?.value || '');
+    });
 
-  document.getElementById('btnWipeToRoot').addEventListener('click', () => {
-    store.resetBlueprint(true);
-    selectNode(store.vault.nodes[0].id, false);
-    renderer.fitOverview();
-    settingsModal.classList.remove('open');
-    showToast('Wiped to 1-node Soma root');
-  });
-
-  const openLegalNotice = () => {
-    settingsModal.classList.remove('open');
-    legal.openTermsModal();
-  };
-  document.getElementById('btnReviewTerms').addEventListener('click', openLegalNotice);
-  document.getElementById('btnFooterTerms').addEventListener('click', openLegalNotice);
-
-  // Global Keyboard Shortcuts
-  window.addEventListener('keydown', (e) => {
-    const tag = document.activeElement?.tagName;
-    const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      quickSearchInput.focus();
-      quickSearchInput.select();
-    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !isTyping) {
-      e.preventDefault();
-      if (e.shiftKey) {
-        if (store.redo()) showToast('Redid graph change');
-      } else {
-        if (store.undo()) showToast('Undid last graph change');
+    promptInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        runAiPrompt(promptInput.value);
       }
-    } else if (!isTyping && e.key.toLowerCase() === 'f') {
-      e.preventDefault();
-      renderer.fitOverview();
-    } else if (e.key === 'Escape') {
-      legal.closeWhatsNew();
-      contextPackModal.classList.remove('open');
-      settingsModal.classList.remove('open');
-      if (acState.open) closeAutocomplete();
-    }
-  });
+    });
 
-  // Initial Focus
-  const savedLayout = store.vault.settings?.optics?.layoutMode || 'constellation';
-  document.querySelectorAll('#layoutModeGroup .seg-tab').forEach((b) => {
-    b.classList.toggle('active', b.dataset.layout === savedLayout);
-  });
-  physics.setLayoutMode(savedLayout);
-
-  const rootNode = store.titleMap.get('cxrpos core') || store.vault.nodes[0];
-  if (rootNode) {
-    selectNode(rootNode.id, false);
+    document.getElementById('aiPresetGrid')?.addEventListener('click', (e) => {
+      const chip = e.target.closest('.preset-chip');
+      if (!chip || !chip.dataset.prompt) return;
+      runAiPrompt(chip.dataset.prompt);
+    });
   }
-  renderer.fitOverview();
-})();
+
+  bindContextPackEvents() {
+    const modal = document.getElementById('contextPackModal');
+    const textarea = document.getElementById('contextPackTextarea');
+    const tokenBadge = document.getElementById('contextTokenBadge');
+
+    const refreshContextPack = () => {
+      const compiled = this.store.compileMasterContext({
+        scope: this.contextScope,
+        focusNodeId: this.selectedNodeId
+      });
+      if (textarea) textarea.value = compiled.markdown;
+      if (tokenBadge) {
+        tokenBadge.textContent =
+          '~' + compiled.estimatedTokens.toLocaleString() + ' tokens (' + compiled.nodeCount + ' nodes)';
+      }
+    };
+
+    document.getElementById('btnOpenContextPack')?.addEventListener('click', () => {
+      refreshContextPack();
+      modal?.classList.add('open');
+    });
+
+    document.getElementById('btnCloseContextPack')?.addEventListener('click', () => {
+      modal?.classList.remove('open');
+    });
+
+    modal?.addEventListener('click', (e) => {
+      if (e.target === modal) modal.classList.remove('open');
+    });
+
+    document.querySelectorAll('#contextScopeBar .seg-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.contextScope = btn.dataset.scope;
+        document.querySelectorAll('#contextScopeBar .seg-tab').forEach((b) => {
+          b.classList.toggle('active', b.dataset.scope === this.contextScope);
+        });
+        refreshContextPack();
+      });
+    });
+
+    document.getElementById('btnCopyContextPack')?.addEventListener('click', () => {
+      if (!textarea) return;
+      navigator.clipboard.writeText(textarea.value).then(() => {
+        this.showToast('Copied MASTER_CONTEXT.md to clipboard');
+      });
+    });
+
+    document.getElementById('btnDownloadContextPack')?.addEventListener('click', () => {
+      if (!textarea) return;
+      const blob = new Blob([textarea.value], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'MASTER_CONTEXT.md';
+      a.click();
+      URL.revokeObjectURL(url);
+      this.showToast('Downloaded MASTER_CONTEXT.md');
+    });
+  }
+
+  bindSettingsEvents() {
+    const modal = document.getElementById('settingsModal');
+    const providerSel = document.getElementById('setAiProvider');
+    const modelInput = document.getElementById('setAiModel');
+    const keyInput = document.getElementById('setAiKey');
+    const endpointInput = document.getElementById('setAiEndpoint');
+    const tempInput = document.getElementById('setAiTemp');
+    const lblTemp = document.getElementById('lblAiTemp');
+    const autoSpawnCheck = document.getElementById('setAiAutoSpawn');
+
+    const auraInput = document.getElementById('setOpticAura');
+    const lblAura = document.getElementById('lblOpticAura');
+    const tendrilInput = document.getElementById('setOpticTendril');
+    const lblTendril = document.getElementById('lblOpticTendril');
+    const packetInput = document.getElementById('setOpticPacket');
+    const lblPacket = document.getElementById('lblOpticPacket');
+    const repulseInput = document.getElementById('setOpticRepulsion');
+    const lblRepulse = document.getElementById('lblOpticRepulsion');
+
+    const syncSettingsForm = () => {
+      const { ai, optics } = this.store.vault.settings;
+      if (providerSel) providerSel.value = ai.provider || 'anthropic';
+      if (modelInput) modelInput.value = ai.model || '';
+      if (keyInput) keyInput.value = ai.apiKey || '';
+      if (endpointInput) endpointInput.value = ai.baseUrl || '';
+      if (tempInput) tempInput.value = String(ai.temperature ?? 0.65);
+      if (lblTemp) lblTemp.textContent = Number(ai.temperature ?? 0.65).toFixed(2);
+      if (autoSpawnCheck) autoSpawnCheck.checked = Boolean(ai.autoSpawn);
+
+      if (auraInput) auraInput.value = String(optics.auraScale ?? 1.30);
+      if (lblAura) lblAura.textContent = Number(optics.auraScale ?? 1.30).toFixed(2);
+      if (tendrilInput) tendrilInput.value = String(optics.tendrilOpacity ?? 0.82);
+      if (lblTendril) lblTendril.textContent = Number(optics.tendrilOpacity ?? 0.82).toFixed(2);
+      if (packetInput) packetInput.value = String(optics.packetSpeed ?? 1.10);
+      if (lblPacket) lblPacket.textContent = Number(optics.packetSpeed ?? 1.10).toFixed(2);
+      if (repulseInput) repulseInput.value = String(optics.repulsionForce ?? 900);
+      if (lblRepulse) lblRepulse.textContent = String(optics.repulsionForce ?? 900);
+
+      const autoStatusEl = document.getElementById('aiAutoSpawnStatus');
+      if (autoStatusEl) {
+        autoStatusEl.textContent = ai.autoSpawn ? 'Auto-Spawn ON' : 'Auto-Spawn OFF';
+      }
+    };
+
+    syncSettingsForm();
+
+    document.getElementById('btnOpenSettings')?.addEventListener('click', () => {
+      syncSettingsForm();
+      modal?.classList.add('open');
+    });
+
+    document.getElementById('btnCloseSettings')?.addEventListener('click', () => {
+      modal?.classList.remove('open');
+    });
+
+    modal?.addEventListener('click', (e) => {
+      if (e.target === modal) modal.classList.remove('open');
+    });
+
+    document.querySelectorAll('#settingsTabBar .seg-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.stab;
+        document.querySelectorAll('#settingsTabBar .seg-tab').forEach((b) => {
+          b.classList.toggle('active', b.dataset.stab === tab);
+        });
+        document.querySelectorAll('.settings-section').forEach((sec) => {
+          sec.classList.toggle('active', sec.id === 'stab-' + tab);
+        });
+      });
+    });
+
+    providerSel?.addEventListener('change', () => {
+      const preset = AI_PROVIDER_PRESETS[providerSel.value];
+      if (preset) {
+        if (modelInput) modelInput.value = preset.model;
+        if (endpointInput) endpointInput.value = preset.baseUrl;
+      }
+    });
+
+    tempInput?.addEventListener('input', () => {
+      if (lblTemp) lblTemp.textContent = Number(tempInput.value).toFixed(2);
+    });
+    auraInput?.addEventListener('input', () => {
+      if (lblAura) lblAura.textContent = Number(auraInput.value).toFixed(2);
+    });
+    tendrilInput?.addEventListener('input', () => {
+      if (lblTendril) lblTendril.textContent = Number(tendrilInput.value).toFixed(2);
+    });
+    packetInput?.addEventListener('input', () => {
+      if (lblPacket) lblPacket.textContent = Number(packetInput.value).toFixed(2);
+    });
+    repulseInput?.addEventListener('input', () => {
+      if (lblRepulse) lblRepulse.textContent = String(repulseInput.value);
+    });
+
+    document.getElementById('btnSaveSettings')?.addEventListener('click', () => {
+      this.store.updateSettings({
+        ai: {
+          provider: providerSel?.value || 'anthropic',
+          model: modelInput?.value.trim() || 'claude-sonnet-4-20250514',
+          apiKey: keyInput?.value.trim() || '',
+          baseUrl: endpointInput?.value.trim() || 'https://api.anthropic.com/v1/messages',
+          temperature: Number(tempInput?.value ?? 0.65),
+          autoSpawn: Boolean(autoSpawnCheck?.checked)
+        },
+        optics: {
+          auraScale: Number(auraInput?.value ?? 1.30),
+          tendrilOpacity: Number(tendrilInput?.value ?? 0.82),
+          packetSpeed: Number(packetInput?.value ?? 1.10),
+          repulsionForce: Number(repulseInput?.value ?? 900)
+        }
+      });
+
+      const autoStatusEl = document.getElementById('aiAutoSpawnStatus');
+      if (autoStatusEl) {
+        autoStatusEl.textContent = this.store.vault.settings.ai.autoSpawn
+          ? 'Auto-Spawn ON'
+          : 'Auto-Spawn OFF';
+      }
+
+      modal?.classList.remove('open');
+      this.showToast('Settings saved locally');
+    });
+
+    document.getElementById('btnExportJson')?.addEventListener('click', () => {
+      const json = this.store.exportVaultJson();
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'cxrpos-vault-v1.0.4.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      this.showToast('Exported CXRPOS JSON backup');
+    });
+
+    const fileInput = document.getElementById('inputImportJson');
+    document.getElementById('btnImportJson')?.addEventListener('click', () => {
+      fileInput?.click();
+    });
+
+    fileInput?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const importedCount = this.store.importVaultJson(String(reader.result || ''));
+          this.physics.expandCompactInitialVault();
+          this.physics.syncSpineChains();
+          this.updateTelemetryAndHistory();
+          const root = this.store.vault.nodes[0];
+          if (root) this.selectNode(root.id, { openStudio: false, focus: false });
+          this.renderer.fitOverview();
+          modal?.classList.remove('open');
+          this.showToast('Imported ' + importedCount + ' nodes');
+        } catch (err) {
+          this.showToast(err?.message || 'Invalid JSON vault file');
+        } finally {
+          fileInput.value = '';
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('btnResetBlueprint')?.addEventListener('click', () => {
+      this.store.resetToBlueprint();
+      this.physics.syncSpineChains();
+      this.updateTelemetryAndHistory();
+      const root = this.store.getNodeByTitle('Cxrpos Core') || this.store.vault.nodes[0];
+      if (root) this.selectNode(root.id, { openStudio: false, focus: false });
+      this.renderer.fitOverview();
+      modal?.classList.remove('open');
+      this.showToast('Restored 54-node Game-Dev & Educator Blueprint');
+    });
+
+    document.getElementById('btnWipeToRoot')?.addEventListener('click', () => {
+      this.store.wipeToRoot();
+      this.physics.syncSpineChains();
+      this.updateTelemetryAndHistory();
+      const root = this.store.vault.nodes[0];
+      if (root) this.selectNode(root.id, { openStudio: true, focus: true });
+      modal?.classList.remove('open');
+      this.showToast('Workspace reset to Soma Root');
+    });
+
+    const openTerms = () => {
+      modal?.classList.remove('open');
+      this.legalApi?.openTermsModal();
+    };
+    document.getElementById('btnReviewTerms')?.addEventListener('click', openTerms);
+    document.getElementById('btnFooterTerms')?.addEventListener('click', openTerms);
+  }
+
+  bindGlobalShortcuts() {
+    window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement?.tagName || '';
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        const searchInput = document.getElementById('quickSearchInput');
+        searchInput?.focus();
+        searchInput?.select();
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !isTyping) {
+        e.preventDefault();
+        if (e.shiftKey) {
+          document.getElementById('btnRedo')?.click();
+        } else {
+          document.getElementById('btnUndo')?.click();
+        }
+        return;
+      }
+
+      if (!isTyping && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        this.renderer.fitOverview();
+      }
+    });
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  window.cxrposApp = new CxrposApp();
+});
