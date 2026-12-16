@@ -2,524 +2,573 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self';" />
-  <title>CXRPOS — 2D Bioluminescent Spatial Knowledge Graph &amp; Game-Dev Studio</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CXRPOS — Neural Architecture &amp; Spatial Knowledge OS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/theme.css" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/theme.css" />
 </head>
 <body>
-  <canvas id="graphCanvas"></canvas>
+  <!-- Full-Viewport Bioluminescent Pitch-Black Canvas -->
+  <canvas id="graphCanvas" aria-label="CXRPOS Neural Constellation Canvas"></canvas>
 
-  <!-- Top-Left Monochrome Engineering Command Bar -->
-  <header class="hud-top-left surface-panel">
-    <div class="brand-cluster">
-      <svg class="brand-brain-icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-        <path fill="#ffffff" d="M13.2 2.5c-2.6 0-4.8 1.2-6.1 3.1C5.1 6.1 3.6 7.9 3.6 10.1c0 1.4.6 2.7 1.6 3.6-.2.6-.3 1.2-.3 1.8 0 2.5 1.9 4.5 4.4 4.7.6 0 1.1-.1 1.6-.3.3 1.1.5 2.1.5 2.6h2.3c0-1.1-.3-2.5-.8-3.8 1.5-.3 2.8-1.1 3.7-2.2 1.7-.4 3-1.9 3-3.7 0-1-.4-1.9-1-2.6.5-.8.8-1.7.8-2.7 0-2.9-2.4-5.1-6.2-5.1zm-1.4 2.2c.9 0 1.7.2 2.4.5-.5.4-.8 1-.8 1.7 0 .4.3.7.7.7s.7-.3.7-.7c0-.4.3-.8.7-.9 1.2.6 2.1 1.7 2.1 3.1 0 .6-.2 1.2-.5 1.7-.6-.4-1.3-.6-2.1-.6-.4 0-.7.3-.7.7s.3.7.7.7c1.2 0 2.1.9 2.1 2.1 0 1.1-.8 2-1.9 2.1-.3-.8-1-1.4-1.9-1.4-.4 0-.7.3-.7.7s.3.7.7.7c.4 0 .7.3.7.7 0 .6-.6 1.1-1.4 1.1-.5 0-1-.2-1.3-.6-.2-.3-.6-.4-.9-.2-.3.2-.4.6-.2.9.2.3.4.5.6.7-.3.1-.7.2-1 .2-1.7 0-3-1.3-3-3 0-.5.1-1 .4-1.4.6.3 1.3.4 2 .3.4-.1.6-.4.6-.8-.1-.4-.4-.6-.8-.6-.8.1-1.6-.2-2.1-.8-.6-.6-.9-1.4-.9-2.2 0-1.6 1.2-2.9 2.8-3.1.4 0 .6-.3.6-.7 0-.3-.2-.6-.5-.7 1-1.4 2.6-2.2 4.4-2.2z" />
-      </svg>
-      <span class="brand-name">CXRPOS</span>
-      <span class="version-pill" id="headerVersionPill">v1.0.2</span>
-      <button type="button" class="info-btn" id="btnOpenChangelog" title="Release Notes &amp; Changelog" aria-label="Open Release Notes">i</button>
+  <!-- Top Monochrome Engineering HUD Bar -->
+  <header class="hud-topbar" role="banner">
+    <div class="hud-cluster hud-left">
+      <div class="brand-lockup">
+        <span class="brand-glyph" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+          </svg>
+        </span>
+        <span class="brand-title">CXRPOS</span>
+        <button
+          type="button"
+          id="versionBadge"
+          class="version-pill"
+          title="View Release Changelog"
+        >v1.0.5</button>
+      </div>
+
+      <div class="telemetry-pill" title="All data and API keys stay strictly in browser localStorage">
+        <span id="telemetryDot" class="status-dot"></span>
+        <span id="telemetryStatus">LOCAL-FIRST • ZERO-TELEMETRY</span>
+      </div>
+
+      <div class="graph-metrics mono-readout">
+        <span><strong id="countNodes">0</strong>N</span>
+        <span class="sep">•</span>
+        <span><strong id="countLinks">0</strong>S</span>
+        <span class="sep">•</span>
+        <span id="zoomLevelReadout">72%</span>
+      </div>
     </div>
 
-    <div class="search-box">
-      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="11" cy="11" r="8"></circle>
-        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-      </svg>
-      <input id="quickSearchInput" type="text" placeholder="Jump or spawn system..." autocomplete="off" />
-      <span class="kbd-hint">⌘K</span>
-      <div id="quickSearchDropdown" class="search-dropdown"></div>
+    <div class="hud-cluster hud-center">
+      <div class="search-box">
+        <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          type="text"
+          id="quickSearchInput"
+          placeholder="Search nodes, tags, or spawn system... (Ctrl/Cmd + K)"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <kbd class="kbd-hint">⌘K</kbd>
+        <div id="quickSearchDropdown" class="search-dropdown" role="listbox"></div>
+      </div>
     </div>
 
-    <div class="segmented-bar" id="layoutModeGroup" title="Spatial Graph Layout">
-      <button type="button" class="seg-tab active" data-layout="constellation">Constellation</button>
-      <button type="button" class="seg-tab" data-layout="radial">Radial</button>
+    <div class="hud-cluster hud-right">
+      <div id="layoutModeGroup" class="seg-group" role="group" aria-label="Topology Layout">
+        <button type="button" class="seg-tab active" data-layout="constellation">Organic</button>
+        <button type="button" class="seg-tab" data-layout="radial">Radial</button>
+      </div>
+
+      <button type="button" id="btnFitGraph" class="hud-btn" title="Fit Entire Constellation (F)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+          <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+        </svg>
+        <span>Fit</span>
+      </button>
+
+      <div class="btn-pair">
+        <button type="button" id="btnUndo" class="hud-btn icon-only" title="Undo (Ctrl/Cmd + Z)" disabled>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M3 7v6h6" />
+            <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+          </svg>
+        </button>
+        <button type="button" id="btnRedo" class="hud-btn icon-only" title="Redo (Ctrl/Cmd + Shift + Z)" disabled>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M21 7v6h-6" />
+            <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13" />
+          </svg>
+        </button>
+      </div>
+
+      <button type="button" id="btnSpawnNode" class="hud-btn" title="Spawn Connected Child Node">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+        <span>Node</span>
+      </button>
+
+      <button type="button" id="btnOpenContextPack" class="hud-btn" title="Compile Master Context Markdown">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+          <rect x="9" y="9" width="13" height="13" rx="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+        <span>Context</span>
+      </button>
+
+      <button type="button" id="btnToggleAiDrawer" class="hud-btn accent-btn" title="Open AI Co-Designer Drawer">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+        </svg>
+        <span>AI Co-Designer</span>
+      </button>
+
+      <button type="button" id="btnOpenSettings" class="hud-btn icon-only" title="System, BYOK &amp; Vault Settings">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      </button>
     </div>
-
-    <button type="button" class="btn-mono" id="btnFitGraph" title="Fit Graph to Viewport (F)">
-      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="15 3 21 3 21 9"></polyline>
-        <polyline points="9 21 3 21 3 15"></polyline>
-        <line x1="21" y1="3" x2="14" y2="10"></line>
-        <line x1="3" y1="21" x2="10" y2="14"></line>
-      </svg>
-      <span>Fit</span>
-    </button>
-
-    <button type="button" class="btn-mono btn-square" id="btnUndo" title="Undo (⌘Z)" aria-label="Undo" disabled>
-      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 7v6h6"></path>
-        <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
-      </svg>
-    </button>
-
-    <button type="button" class="btn-mono btn-square" id="btnRedo" title="Redo (⌘⇧Z)" aria-label="Redo" disabled>
-      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 7v6h-6"></path>
-        <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"></path>
-      </svg>
-    </button>
-
-    <button type="button" class="btn-mono btn-square" id="btnOpenSettings" title="Workspace Settings &amp; BYOK AI" aria-label="Workspace Settings">
-      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="3"></circle>
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-      </svg>
-    </button>
   </header>
 
-  <!-- Top-Right Security Posture, Context Pack & Actions -->
-  <div class="hud-top-right surface-panel">
-    <div class="telemetry-badge" id="telemetryBadge" title="All graph vaults and BYOK API keys remain strictly in local browser storage with direct client-side TLS requests and zero external analytics.">
-      <span class="pulse-dot" id="telemetryDot"></span>
-      <span id="telemetryStatus">LOCAL-FIRST • ZERO-TELEMETRY</span>
-      <span class="hide-sm divider-v">|</span>
-      <span class="hide-sm"><strong id="countNodes" style="color:#ffffff;">0</strong>N · <strong id="countLinks" style="color:#ffffff;">0</strong>S</span>
-    </div>
-
-    <button type="button" class="btn-mono" id="btnOpenContextPack" title="Compile MASTER_CONTEXT.md for Cursor, Claude, or ChatGPT">
-      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-        <polyline points="14 2 14 8 20 8"></polyline>
-        <line x1="16" y1="13" x2="8" y2="13"></line>
-        <line x1="16" y1="17" x2="8" y2="17"></line>
-      </svg>
-      <span>Export AI Context Pack</span>
-    </button>
-
-    <button type="button" class="btn-primary" id="btnSpawnNode" title="Create Connected System Node">
-      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <line x1="12" y1="5" x2="12" y2="19"></line>
-        <line x1="5" y1="12" x2="19" y2="12"></line>
-      </svg>
-      <span>Node</span>
-    </button>
-
-    <button type="button" class="btn-mono" id="btnToggleAiDrawer" title="Toggle AI Game-Dev Co-Designer">
-      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="4 17 10 11 4 5"></polyline>
-        <line x1="12" y1="19" x2="20" y2="19"></line>
-      </svg>
-      <span>AI Co-Designer</span>
-    </button>
-  </div>
-
-  <!-- Bottom-Left Monochrome Status & Archetype Legend Bar -->
-  <footer class="hud-bottom-left surface-panel hide-sm">
-    <span class="legend-tag"><i class="dot" style="background:#f59e0b;"></i>SYS</span>
-    <span class="legend-tag"><i class="dot" style="background:#06b6d4;"></i>CODE/GFX</span>
-    <span class="legend-tag"><i class="dot" style="background:#f43f5e;"></i>PHYS/BUG</span>
-    <span class="legend-tag"><i class="dot" style="background:#10b981;"></i>UI/LVL</span>
-    <span class="legend-tag"><i class="dot" style="background:#a855f7;"></i>AI/ART</span>
-    <span class="legend-tag"><i class="dot" style="background:#38bdf8;"></i>TASK</span>
-    <span class="divider-v">|</span>
-    <span id="zoomLevelReadout" class="mono-dim" style="color:#ffffff;">95%</span>
-    <span class="divider-v">|</span>
-    <span class="muted-caption">Drag: Move · Scroll: Zoom · Click: Inspect</span>
-  </footer>
-
-  <!-- Left Slide-Over Drawer: BYOK AI Co-Designer -->
-  <aside id="aiDrawer" class="side-drawer drawer-left surface-panel" aria-label="AI Co-Designer">
-    <div class="drawer-head">
-      <div class="drawer-head-title">
-        <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="4 17 10 11 4 5"></polyline>
-          <line x1="12" y1="19" x2="20" y2="19"></line>
-        </svg>
-        <span>AI Game-Dev Co-Designer</span>
-      </div>
-      <div class="drawer-head-actions">
-        <button type="button" class="btn-mono btn-xs" id="btnClearAiChat">Clear</button>
-        <button type="button" class="btn-mono btn-square-sm" id="btnCloseAiDrawer" aria-label="Close AI Drawer">
-          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
-      </div>
-    </div>
-
-    <div class="drawer-scroll">
-      <div class="telemetry-badge space-between">
-        <span>Focus: <strong id="aiTargetNodeName" style="color:#ffffff;">Cxrpos Core</strong></span>
-        <span id="aiAutoSpawnStatus">Auto-Spawn ON</span>
-      </div>
-
-      <div class="preset-grid" id="aiPresetGrid">
-        <button type="button" class="preset-chip" data-prompt="Architect System: Decompose the focused system into 3 modular subsystems with deterministic state contracts and [[WikiLinks]] back to this node.">
-          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-            <polyline points="2 17 12 22 22 17"></polyline>
-            <polyline points="2 12 12 17 22 12"></polyline>
-          </svg>
-          <span>Architect System</span>
-        </button>
-        <button type="button" class="preset-chip" data-prompt="Physics & Kinematics Math: Provide exact vector kinematics, spring-damper equations, or shader math for this node and spawn a dedicated implementation sub-node.">
-          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-          </svg>
-          <span>Physics / Shader Math</span>
-        </button>
-        <button type="button" class="preset-chip" data-prompt="Edge-Case & Bug Audit: Audit this system and its linked neighbors for race conditions, frame-rate dependency, or physics tunneling, and spawn BUG/TASK nodes.">
-          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-          </svg>
-          <span>Edge-Case Audit</span>
-        </button>
-        <button type="button" class="preset-chip" data-prompt="Diegetic HUD & Flow: Design a diegetic UI feedback loop and state flow connected to this system and create linked UI specification nodes.">
-          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-            <line x1="3" y1="9" x2="21" y2="9"></line>
-            <line x1="9" y1="21" x2="9" y2="9"></line>
-          </svg>
-          <span>Design HUD Flow</span>
-        </button>
-      </div>
-
-      <div class="chat-stream" id="aiChatStream">
-        <div class="chat-msg assistant">
-          <strong>CXRPOS Co-Designer</strong> ready. Select any node on the canvas and trigger an engineering preset above—or type a custom architectural prompt—to synthesize interconnected specs and spawn new graph nodes.
-        </div>
-      </div>
-
-      <div class="chat-composer">
-        <textarea id="aiUserPrompt" placeholder="Describe a mechanic, shader pass, state machine, or bug..."></textarea>
-        <button type="button" class="btn-primary" id="btnSendAiPrompt" style="height:54px; padding:0 14px;">Send</button>
-      </div>
-    </div>
-  </aside>
-
-  <!-- Right Slide-Over Drawer: Obsidian-Grade Note & WikiLink Studio -->
-  <aside id="studioDrawer" class="side-drawer drawer-right surface-panel" aria-label="System Note Studio">
-    <div class="drawer-head">
-      <div class="drawer-head-title">
-        <span id="studioNodeDot" class="dot" style="width:9px; height:9px; background:#f59e0b;"></span>
+  <!-- Right Drawer: Node Specification Studio -->
+  <aside id="studioDrawer" class="drawer-panel drawer-right" aria-label="Node Specification Studio">
+    <div class="drawer-header">
+      <div class="row-gap">
+        <span id="studioNodeDot" class="node-color-dot"></span>
         <span id="studioNodeMeta" class="mono-dim">DEPTH 0 · SYS</span>
       </div>
-      <div class="drawer-head-actions">
-        <button type="button" class="btn-mono btn-xs" id="btnTogglePinNode" title="Explicitly pin/unpin node coordinates">Pin</button>
-        <button type="button" class="btn-danger btn-xs" id="btnDeleteNode" title="Delete selected node">Delete</button>
-        <button type="button" class="btn-mono btn-square-sm" id="btnCloseStudioDrawer" aria-label="Close Studio Drawer">
-          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
+      <div class="row-gap">
+        <button type="button" id="btnTogglePinNode" class="hud-btn small-btn" title="Manual Pin Toggle">Pin</button>
+        <button type="button" id="btnDeleteNode" class="hud-btn small-btn danger-btn" title="Delete Node">Delete</button>
+        <button type="button" id="btnCloseStudioDrawer" class="hud-btn icon-only small-btn" title="Close Studio">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
       </div>
     </div>
 
-    <div class="drawer-scroll">
-      <input id="studioTitleInput" class="title-field" type="text" placeholder="System Title..." />
-
-      <div class="pill-strip" id="studioArchetypePills"></div>
-      <div class="pill-strip" id="studioStatusPills"></div>
-
-      <div class="pill-strip">
-        <select id="studioEngineSelect" class="compact-select" title="Target Engine">
-          <option value="">Engine: Any</option>
-          <option value="Unity">Unity</option>
-          <option value="Unreal 5">Unreal 5</option>
-          <option value="Godot 4">Godot 4</option>
-          <option value="WebGL / Canvas">WebGL / Canvas</option>
-          <option value="Custom C++">Custom C++</option>
-        </select>
-        <input id="studioTagsInput" class="compact-input" type="text" placeholder="tags: kinematics, pbr, state-machine..." />
+    <div class="drawer-body">
+      <div class="field-group">
+        <label class="field-label" for="studioTitleInput">SYSTEM TITLE</label>
+        <input type="text" id="studioTitleInput" class="hud-input title-input" placeholder="Node Title" />
       </div>
 
-      <div class="row-between">
-        <span class="micro-heading">Markdown &amp; [[WikiLink]] Studio</span>
-        <div class="segmented-bar" id="studioEditorModeBar">
-          <button type="button" class="seg-tab active" data-mode="write">Write</button>
-          <button type="button" class="seg-tab" data-mode="split">Split</button>
-          <button type="button" class="seg-tab" data-mode="preview">Preview</button>
+      <div class="field-group">
+        <label class="field-label">ARCHETYPE</label>
+        <div id="studioArchetypePills" class="pill-wrap"></div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">PIPELINE STATUS</label>
+        <div id="studioStatusPills" class="pill-wrap"></div>
+      </div>
+
+      <div class="field-row-2">
+        <div class="field-group">
+          <label class="field-label" for="studioEngineSelect">RUNTIME / STACK</label>
+          <select id="studioEngineSelect" class="hud-input">
+            <option value="">Agnostic / Spec</option>
+            <option value="HTML5 / WebGL">HTML5 / WebGL</option>
+            <option value="Three.js / GLSL">Three.js / GLSL</option>
+            <option value="Python / PyGame">Python / PyGame</option>
+            <option value="C++ / SDL2">C++ / SDL2</option>
+            <option value="Google Apps Script">Google Apps Script</option>
+            <option value="Custom / Web">Custom / Web</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="studioTagsInput">TAGS (COMMA)</label>
+          <input type="text" id="studioTagsInput" class="hud-input" placeholder="physics, shader, lab" />
         </div>
       </div>
 
-      <div class="editor-container" id="studioEditorContainer">
-        <textarea id="studioMarkdownInput" class="md-editor" placeholder="Document architecture, equations, or type [[ to link systems..."></textarea>
-        <div id="studioMarkdownPreview" class="md-preview" style="display:none;"></div>
-        <div id="wikiAutocompleteMenu" class="wiki-ac-popover"></div>
+      <div class="field-group editor-section">
+        <div class="row-between">
+          <label class="field-label" for="studioMarkdownInput">MARKDOWN &amp; [[WIKILINKS]]</label>
+          <div id="studioEditorModeBar" class="seg-group small-seg">
+            <button type="button" class="seg-tab active" data-mode="write">Write</button>
+            <button type="button" class="seg-tab" data-mode="split">Split</button>
+            <button type="button" class="seg-tab" data-mode="preview">Preview</button>
+          </div>
+        </div>
+
+        <div id="studioEditorContainer" class="md-editor-box">
+          <textarea
+            id="studioMarkdownInput"
+            class="md-textarea"
+            placeholder="Write architecture notes, code blocks, or [[Link to Node]]..."
+            spellcheck="false"
+          ></textarea>
+          <div id="wikiAutocompleteMenu" class="ac-menu" role="listbox"></div>
+          <div id="studioMarkdownPreview" class="md-preview" style="display: none;"></div>
+        </div>
       </div>
 
-      <div class="synapse-inspector">
-        <div>
-          <div class="micro-heading">Outgoing Dependencies (<span id="outgoingLinkCount">0</span>)</div>
-          <div class="pill-strip" id="outgoingLinkChips"></div>
+      <div class="synapse-panel">
+        <div class="synapse-block">
+          <div class="field-label">OUTGOING SYNAPSES (<span id="outgoingLinkCount">0</span>)</div>
+          <div id="outgoingLinkChips" class="pill-wrap"></div>
         </div>
-        <div>
-          <div class="micro-heading">Incoming Backlinks (<span id="incomingLinkCount">0</span>)</div>
-          <div class="pill-strip" id="incomingLinkChips"></div>
+        <div class="synapse-block">
+          <div class="field-label">INCOMING SYNAPSES (<span id="incomingLinkCount">0</span>)</div>
+          <div id="incomingLinkChips" class="pill-wrap"></div>
         </div>
       </div>
     </div>
   </aside>
 
-  <!-- First-Visit Terms of Service & Essential Cookies Gate Modal -->
-  <div id="termsGateModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="termsGateHeading">
-    <div class="consent-card">
-      <div class="consent-head">
-        <div class="brand-cluster">
-          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="#ffffff" d="M13.2 2.5c-2.6 0-4.8 1.2-6.1 3.1C5.1 6.1 3.6 7.9 3.6 10.1c0 1.4.6 2.7 1.6 3.6-.2.6-.3 1.2-.3 1.8 0 2.5 1.9 4.5 4.4 4.7.6 0 1.1-.1 1.6-.3.3 1.1.5 2.1.5 2.6h2.3c0-1.1-.3-2.5-.8-3.8 1.5-.3 2.8-1.1 3.7-2.2 1.7-.4 3-1.9 3-3.7 0-1-.4-1.9-1-2.6.5-.8.8-1.7.8-2.7 0-2.9-2.4-5.1-6.2-5.1zm-1.4 2.2c.9 0 1.7.2 2.4.5-.5.4-.8 1-.8 1.7 0 .4.3.7.7.7s.7-.3.7-.7c0-.4.3-.8.7-.9 1.2.6 2.1 1.7 2.1 3.1 0 .6-.2 1.2-.5 1.7-.6-.4-1.3-.6-2.1-.6-.4 0-.7.3-.7.7s.3.7.7.7c1.2 0 2.1.9 2.1 2.1 0 1.1-.8 2-1.9 2.1-.3-.8-1-1.4-1.9-1.4-.4 0-.7.3-.7.7s.3.7.7.7c.4 0 .7.3.7.7 0 .6-.6 1.1-1.4 1.1-.5 0-1-.2-1.3-.6-.2-.3-.6-.4-.9-.2-.3.2-.4.6-.2.9.2.3.4.5.6.7-.3.1-.7.2-1 .2-1.7 0-3-1.3-3-3 0-.5.1-1 .4-1.4.6.3 1.3.4 2 .3.4-.1.6-.4.6-.8-.1-.4-.4-.6-.8-.6-.8.1-1.6-.2-2.1-.8-.6-.6-.9-1.4-.9-2.2 0-1.6 1.2-2.9 2.8-3.1.4 0 .6-.3.6-.7 0-.3-.2-.6-.5-.7 1-1.4 2.6-2.2 4.4-2.2z" />
-          </svg>
-          <div>
-            <h2 id="termsGateHeading" style="font-family:'Space Grotesk',sans-serif; font-size:15px; color:#ffffff;">Welcome to CXRPOS — Terms &amp; Security Notice</h2>
-            <p style="font-size:11px; color:var(--text-secondary);">Local-First Spatial Architecture Studio · Zero-Telemetry Architecture</p>
-          </div>
-        </div>
-        <span class="version-pill" id="termsVersionBadge">v1.0.2</span>
+  <!-- Left Drawer: AI Co-Designer & Educator Lab Generator -->
+  <aside id="aiDrawer" class="drawer-panel drawer-left" aria-label="AI Co-Designer">
+    <div class="drawer-header">
+      <div class="row-gap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+        </svg>
+        <span class="drawer-title">AI CO-DESIGNER</span>
+        <span id="aiAutoSpawnStatus" class="mono-badge">Auto-Spawn ON</span>
       </div>
-
-      <div class="consent-tab-bar" id="termsTabBar">
-        <button type="button" class="seg-tab active" data-ctab="overview">Summary</button>
-        <button type="button" class="seg-tab" data-ctab="terms">Terms of Service</button>
-        <button type="button" class="seg-tab" data-ctab="storage">Local Storage &amp; Security</button>
-      </div>
-
-      <div class="consent-scroll">
-        <div class="consent-section active" id="csec-overview">
-          <p>CXRPOS operates as a strictly local-first spatial workspace with zero third-party telemetry. Review our public terms and browser storage model before entering:</p>
-          <div class="policy-box">
-            <h4>User-Owned Intellectual Property</h4>
-            <p>All game specifications, architectural nodes, Markdown documents, and exported <code>MASTER_CONTEXT.md</code> packs remain 100% owned by you and are stored locally on your device.</p>
-          </div>
-          <div class="policy-box">
-            <h4>Zero-Telemetry &amp; Client-Side TLS</h4>
-            <p>CXRPOS uses browser <code>localStorage</code> solely to save your graph vault, layout preferences, consent status, and optional BYOK AI keys locally. Direct HTTPS TLS calls are made only to your chosen AI endpoint when triggered.</p>
-          </div>
-        </div>
-
-        <div class="consent-section" id="csec-terms">
-          <div class="policy-box">
-            <h4>CXRPOS Public Terms of Service (Effective December 15, 2026)</h4>
-            <p><strong>1. Ownership:</strong> You retain full copyright and ownership over all content created within CXRPOS.</p>
-            <p><strong>2. BYOK AI Disclaimer:</strong> When you configure a personal API key for Google Gemini, OpenAI, Anthropic, or OpenRouter, requests are transmitted directly from your browser over HTTPS to your selected provider.</p>
-            <p><strong>3. No Warranty:</strong> CXRPOS is provided "as is". Export JSON backups regularly via Settings.</p>
-          </div>
-        </div>
-
-        <div class="consent-section" id="csec-storage">
-          <div class="policy-box">
-            <h4>Browser Storage Keys</h4>
-            <ul>
-              <li><code>cxrpos_terms_accepted_v1</code> — Stores your consent mode and timestamp.</li>
-              <li><code>cxrpos_last_seen_version</code> — Tracks dismissed release log pop-ups.</li>
-              <li><code>cxrpos_vault_v1</code> — Persists your local spatial graph nodes, links, and BYOK settings.</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-
-      <div class="consent-foot">
-        <button type="button" class="btn-mono" id="btnConsentEssential">Essential Storage Only</button>
-        <button type="button" class="btn-primary" id="btnConsentAccept">Accept &amp; Enter Workspace</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Guaranteed White-on-Black Monochrome Update Logs Modal -->
-  <div id="whatsNewModal" class="modal-overlay monochrome-backdrop" role="dialog" aria-modal="true" aria-labelledby="whatsNewTitle">
-    <div class="monochrome-card">
-      <div class="monochrome-head">
-        <div class="brand-cluster">
-          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="#ffffff" d="M13.2 2.5c-2.6 0-4.8 1.2-6.1 3.1C5.1 6.1 3.6 7.9 3.6 10.1c0 1.4.6 2.7 1.6 3.6-.2.6-.3 1.2-.3 1.8 0 2.5 1.9 4.5 4.4 4.7.6 0 1.1-.1 1.6-.3.3 1.1.5 2.1.5 2.6h2.3c0-1.1-.3-2.5-.8-3.8 1.5-.3 2.8-1.1 3.7-2.2 1.7-.4 3-1.9 3-3.7 0-1-.4-1.9-1-2.6.5-.8.8-1.7.8-2.7 0-2.9-2.4-5.1-6.2-5.1zm-1.4 2.2c.9 0 1.7.2 2.4.5-.5.4-.8 1-.8 1.7 0 .4.3.7.7.7s.7-.3.7-.7c0-.4.3-.8.7-.9 1.2.6 2.1 1.7 2.1 3.1 0 .6-.2 1.2-.5 1.7-.6-.4-1.3-.6-2.1-.6-.4 0-.7.3-.7.7s.3.7.7.7c1.2 0 2.1.9 2.1 2.1 0 1.1-.8 2-1.9 2.1-.3-.8-1-1.4-1.9-1.4-.4 0-.7.3-.7.7s.3.7.7.7c.4 0 .7.3.7.7 0 .6-.6 1.1-1.4 1.1-.5 0-1-.2-1.3-.6-.2-.3-.6-.4-.9-.2-.3.2-.4.6-.2.9.2.3.4.5.6.7-.3.1-.7.2-1 .2-1.7 0-3-1.3-3-3 0-.5.1-1 .4-1.4.6.3 1.3.4 2 .3.4-.1.6-.4.6-.8-.1-.4-.4-.6-.8-.6-.8.1-1.6-.2-2.1-.8-.6-.6-.9-1.4-.9-2.2 0-1.6 1.2-2.9 2.8-3.1.4 0 .6-.3.6-.7 0-.3-.2-.6-.5-.7 1-1.4 2.6-2.2 4.4-2.2z" />
-          </svg>
-          <span id="whatsNewTitle" style="font-family:'Space Grotesk',sans-serif; font-weight:700; letter-spacing:0.03em;">WHAT'S NEW IN CXRPOS</span>
-        </div>
-        <button type="button" class="monochrome-close" id="btnCloseWhatsNew" aria-label="Close Update Logs">X</button>
-      </div>
-      <div class="monochrome-body" id="whatsNewList"></div>
-      <div class="monochrome-foot">
-        <span class="mono-dim" id="whatsNewFooterVersion">Release v1.0.2</span>
-        <button type="button" class="monochrome-btn" id="btnToggleHistory">View Full History</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 1-Click Export AI Context Pack Modal (MASTER_CONTEXT.md) -->
-  <div id="contextPackModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="contextPackTitle">
-    <div class="modal-panel" style="width:740px;">
-      <div class="drawer-head">
-        <div class="drawer-head-title">
-          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-          </svg>
-          <span id="contextPackTitle">MASTER_CONTEXT.md — AI Coding Agent Context Pack</span>
-        </div>
-        <button type="button" class="btn-mono btn-square-sm" id="btnCloseContextPack" aria-label="Close Context Pack Modal">
-          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
+      <div class="row-gap">
+        <button type="button" id="btnClearAiChat" class="hud-btn small-btn" title="Clear Chat History">Clear</button>
+        <button type="button" id="btnCloseAiDrawer" class="hud-btn icon-only small-btn" title="Close AI Drawer">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
       </div>
-      <div class="modal-scroll">
-        <div class="row-between">
-          <div class="segmented-bar" id="contextScopeBar">
-            <button type="button" class="seg-tab active" data-scope="full">Entire Architecture</button>
-            <button type="button" class="seg-tab" data-scope="branch">Selected Node + Neighbors</button>
-          </div>
-          <span id="contextTokenBadge" class="telemetry-badge" style="height:28px;">~0 tokens</span>
-        </div>
-        <textarea id="contextPackTextarea" class="context-output" readonly></textarea>
-        <div class="row-between">
-          <span class="muted-caption">Paste into Cursor, Claude, or ChatGPT for full architectural awareness.</span>
-          <div style="display:flex; gap:8px;">
-            <button type="button" class="btn-mono" id="btnDownloadContextPack">
-              <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
-              <span>Download .md</span>
-            </button>
-            <button type="button" class="btn-primary" id="btnCopyContextPack">
-              <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-              </svg>
-              <span>Copy Master Prompt</span>
-            </button>
-          </div>
-        </div>
+    </div>
+
+    <div class="ai-context-bar">
+      <span class="mono-dim">ACTIVE FOCUS:</span>
+      <strong id="aiTargetNodeName" class="truncate-title">Cxrpos Core</strong>
+    </div>
+
+    <!-- 6 Specialized 1-Click Co-Designer Generators -->
+    <div class="ai-generators-panel">
+      <div class="field-label">1-CLICK SPECIALIZED GENERATORS (SPAWNS LINKED NODES)</div>
+      <div id="aiPresetGrid" class="preset-grid">
+        <button
+          type="button"
+          class="preset-chip"
+          data-generator="game_assignment"
+          data-prompt="Generate a complete, runnable single-file game assignment (HTML5 Canvas/JS, Python, or C++) anchored to the active branch with clear learning objectives and linked child modules."
+        >
+          <span class="chip-title">Generate Full Game Assignment</span>
+          <span class="chip-sub">Single-file HTML5 / JS / Python / C++</span>
+        </button>
+
+        <button
+          type="button"
+          class="preset-chip"
+          data-generator="quiz_vocab"
+          data-prompt="Inject an interactive in-game quiz &amp; vocabulary checkpoint system with dialogue trivia gates and term-matching mechanics embedded directly into a playable game loop."
+        >
+          <span class="chip-title">Inject In-Game Quiz &amp; Vocab System</span>
+          <span class="chip-sub">Trivia gates &amp; term-matching mechanics</span>
+        </button>
+
+        <button
+          type="button"
+          class="preset-chip"
+          data-generator="procedural_3d_hardware"
+          data-prompt="Generate procedural 3D / WebGL / C++ geometry and simulation code for realistic computer hardware architecture (CPUs, motherboards, GPUs, RAM, logic gates, and simulated ALU execution)."
+        >
+          <span class="chip-title">Generate Procedural 3D / Hardware Model</span>
+          <span class="chip-sub">Three.js / WebGL / C++ CPUs, GPUs &amp; gates</span>
+        </button>
+
+        <button
+          type="button"
+          class="preset-chip"
+          data-generator="ctf_crypto_lab"
+          data-prompt="Build a safe, self-contained educational Capture-The-Flag (CTF) and cryptography lab covering Caesar/RSA/XOR ciphers, hex/base64 forensics, packet/log inspection, and OSINT verification."
+        >
+          <span class="chip-title">Build Educational CTF &amp; Crypto Lab</span>
+          <span class="chip-sub">Caesar/RSA/XOR, hex/base64 &amp; log forensics</span>
+        </button>
+
+        <button
+          type="button"
+          class="preset-chip"
+          data-generator="apps_script_lab"
+          data-prompt="Build a ready-to-deploy Google Apps Script classroom web app (Code.gs + Index.html) with automated submission logging and teacher dashboard views for the active topic."
+        >
+          <span class="chip-title">Build Google Apps Script Lab</span>
+          <span class="chip-sub">Deployable Code.gs + Index.html web app</span>
+        </button>
+
+        <button
+          type="button"
+          class="preset-chip"
+          data-generator="rubric_starter_code"
+          data-prompt="Generate scaffolded // TODO: student starter code templates alongside a structured 100-point analytical grading rubric aligned to the active branch."
+        >
+          <span class="chip-title">Generate Grading Rubric &amp; Starter Code</span>
+          <span class="chip-sub">// TODO: templates &amp; 100-pt grading rubric</span>
+        </button>
       </div>
     </div>
-  </div>
 
-  <!-- Settings & Vault Modal -->
-  <div id="settingsModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
-    <div class="modal-panel">
-      <div class="drawer-head">
-        <div class="drawer-head-title">
-          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-          <span id="settingsModalTitle">CXRPOS Control Core</span>
+    <div id="aiChatStream" class="ai-chat-stream" role="log" aria-live="polite">
+      <div class="chat-msg assistant">
+        <strong>CXRPOS Co-Designer v1.0.5</strong> ready. Select any node on the constellation and trigger one of the 6 specialized generators above—or type a custom architectural prompt below. Works offline out-of-the-box or with your BYOK API key in Settings.
+      </div>
+    </div>
+
+    <div class="ai-composer">
+      <textarea
+        id="aiUserPrompt"
+        class="hud-input ai-textarea"
+        rows="2"
+        placeholder="Ask Co-Designer to expand subsystems, write shaders, or generate labs..."
+      ></textarea>
+      <button type="button" id="btnSendAiPrompt" class="hud-btn accent-btn send-btn">
+        <span>Synthesize</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Modal: Master Context Pack Compiler -->
+  <div id="contextPackModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="contextModalTitle">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div class="row-gap">
+          <h2 id="contextModalTitle" class="modal-title">MASTER CONTEXT COMPILER</h2>
+          <span id="contextTokenBadge" class="mono-badge">~0 tokens</span>
         </div>
-        <button type="button" class="btn-mono btn-square-sm" id="btnCloseSettings" aria-label="Close Settings">
-          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
+        <button type="button" id="btnCloseContextPack" class="hud-btn icon-only small-btn" title="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
       </div>
 
-      <div class="settings-tab-bar" id="settingsTabBar">
-        <button type="button" class="seg-tab active" data-stab="ai">BYOK AI Provider</button>
-        <button type="button" class="seg-tab" data-stab="optics">2D Canvas Optics</button>
-        <button type="button" class="seg-tab" data-stab="vault">Vault &amp; Backup</button>
+      <div class="modal-toolbar">
+        <div id="contextScopeBar" class="seg-group">
+          <button type="button" class="seg-tab active" data-scope="full">Full Constellation</button>
+          <button type="button" class="seg-tab" data-scope="branch">Active Branch</button>
+          <button type="button" class="seg-tab" data-scope="node">Selected Node</button>
+        </div>
+        <div class="row-gap">
+          <button type="button" id="btnCopyContextPack" class="hud-btn accent-btn">Copy Markdown</button>
+          <button type="button" id="btnDownloadContextPack" class="hud-btn">Download .md</button>
+        </div>
       </div>
 
-      <div class="modal-scroll">
-        <div class="settings-section active" id="stab-ai">
-          <div class="two-col">
-            <div class="form-field">
-              <label>Provider</label>
-              <select id="setAiProvider" class="field-ctl">
-                <option value="gemini">Google Gemini</option>
-                <option value="openai">OpenAI</option>
-                <option value="anthropic">Anthropic Claude</option>
-                <option value="openrouter">OpenRouter</option>
-              </select>
-            </div>
-            <div class="form-field">
-              <label>Model ID</label>
-              <input id="setAiModel" class="field-ctl" type="text" placeholder="gemini-2.5-flash" />
-            </div>
-          </div>
+      <textarea id="contextPackTextarea" class="context-textarea" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
 
-          <div class="form-field">
-            <label>API Key (Stored strictly in your browser localStorage)</label>
-            <input id="setAiKey" class="field-ctl" type="password" placeholder="Paste API key..." />
-          </div>
+  <!-- Modal: System, BYOK & Vault Settings -->
+  <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="row-gap">
+          <h2 id="settingsModalTitle" class="modal-title">SYSTEM &amp; VAULT CONFIGURATION</h2>
+          <span id="headerVersionPill" class="mono-badge">v1.0.5</span>
+        </div>
+        <button type="button" id="btnCloseSettings" class="hud-btn icon-only small-btn" title="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
 
-          <div class="two-col">
-            <div class="form-field">
-              <label>Endpoint URL</label>
-              <input id="setAiEndpoint" class="field-ctl" type="text" />
-            </div>
-            <div class="form-field">
-              <label><span>Temperature</span><span id="lblAiTemp">0.65</span></label>
-              <input id="setAiTemp" type="range" min="0" max="1.2" step="0.05" value="0.65" />
-            </div>
-          </div>
+      <div id="settingsTabBar" class="seg-group full-seg">
+        <button type="button" class="seg-tab active" data-stab="ai">BYOK AI Providers</button>
+        <button type="button" class="seg-tab" data-stab="optics">Optics &amp; Physics</button>
+        <button type="button" class="seg-tab" data-stab="vault">Vault &amp; Privacy</button>
+      </div>
 
-          <label style="display:flex; align-items:center; gap:9px; cursor:pointer; color:#ffffff; font-size:12.5px;">
-            <input id="setAiAutoSpawn" type="checkbox" checked style="width:15px; height:15px; accent-color:#ffffff;" />
-            <span>Auto-Spawn Nodes from AI <code>cxrpos-actions</code></span>
+      <!-- Tab 1: BYOK AI Providers -->
+      <div id="stab-ai" class="settings-section active">
+        <p class="help-text">
+          All API keys (Claude, Gemini, OpenAI, OpenRouter) remain strictly in your browser <code>localStorage</code> and connect directly over client TLS. Leave API key blank to use built-in deterministic offline synthesis.
+        </p>
+
+        <div class="field-row-2">
+          <div class="field-group">
+            <label class="field-label" for="setAiProvider">PROVIDER</label>
+            <select id="setAiProvider" class="hud-input">
+              <option value="anthropic">Anthropic Claude</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="openai">OpenAI</option>
+              <option value="openrouter">OpenRouter</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="setAiModel">MODEL IDENTIFIER</label>
+            <input type="text" id="setAiModel" class="hud-input" placeholder="claude-sonnet-4-20250514" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="setAiKey">API KEY (LOCALSTORAGE ONLY)</label>
+          <input type="password" id="setAiKey" class="hud-input" placeholder="sk-ant-... / AIza... / sk-..." autocomplete="off" />
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="setAiEndpoint">ENDPOINT URL</label>
+          <input type="text" id="setAiEndpoint" class="hud-input" placeholder="https://api.anthropic.com/v1/messages" />
+        </div>
+
+        <div class="row-between">
+          <label class="checkbox-row">
+            <input type="checkbox" id="setAiAutoSpawn" checked />
+            <span>Auto-spawn linked graph nodes from AI responses</span>
           </label>
-        </div>
-
-        <div class="settings-section" id="stab-optics">
-          <div class="form-field">
-            <label><span>Optical Aura Scale</span><span id="lblOpticAura">1.30</span></label>
-            <input id="setOpticAura" type="range" min="0.5" max="2.4" step="0.05" value="1.30" />
-          </div>
-          <div class="form-field">
-            <label><span>Bezier Tendril Opacity</span><span id="lblOpticTendril">0.82</span></label>
-            <input id="setOpticTendril" type="range" min="0.2" max="1.0" step="0.02" value="0.82" />
-          </div>
-          <div class="form-field">
-            <label><span>Photon Packet Speed</span><span id="lblOpticPacket">1.10</span></label>
-            <input id="setOpticPacket" type="range" min="0.2" max="3.0" step="0.05" value="1.10" />
-          </div>
-          <div class="form-field">
-            <label><span>Constellation Repulsion</span><span id="lblOpticRepulsion">900</span></label>
-            <input id="setOpticRepulsion" type="range" min="250" max="2000" step="25" value="900" />
+          <div class="row-gap">
+            <span id="aiConnectionTestResult" class="mono-dim"></span>
+            <button type="button" id="btnTestAiConnection" class="hud-btn small-btn">Test Key</button>
           </div>
         </div>
 
-        <div class="settings-section" id="stab-vault">
-          <div style="display:flex; flex-wrap:wrap; gap:8px;">
-            <button type="button" class="btn-mono" id="btnExportJson">
-              <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
-              <span>Export CXRPOS JSON</span>
-            </button>
-            <button type="button" class="btn-mono" id="btnImportJson">
-              <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="17 8 12 3 7 8"></polyline>
-                <line x1="12" y1="3" x2="12" y2="15"></line>
-              </svg>
-              <span>Import CXRPOS JSON</span>
-            </button>
-            <input id="inputImportJson" type="file" accept=".json,application/json" style="display:none;" />
+        <div class="field-group">
+          <div class="row-between">
+            <label class="field-label" for="setAiTemp">TEMPERATURE</label>
+            <span id="lblAiTemp" class="mono-dim">0.65</span>
           </div>
+          <input type="range" id="setAiTemp" min="0" max="1" step="0.05" value="0.65" />
+        </div>
+      </div>
 
-          <div style="border-top:1px solid var(--border-hairline); padding-top:12px; display:flex; flex-direction:column; gap:8px;">
-            <span class="micro-heading">Workspace Reset</span>
-            <div style="display:flex; flex-wrap:wrap; gap:8px;">
-              <button type="button" class="btn-mono" id="btnResetBlueprint">Restore Game-Dev Blueprint</button>
-              <button type="button" class="btn-danger" id="btnWipeToRoot">Wipe to 1-Node Soma Root</button>
-            </div>
+      <!-- Tab 2: Optics & Physics -->
+      <div id="stab-optics" class="settings-section">
+        <div class="field-group">
+          <div class="row-between">
+            <label class="field-label" for="setOpticAura">BIOLUMINESCENT AURA SCALE</label>
+            <span id="lblOpticAura" class="mono-dim">1.30</span>
           </div>
-
-          <div style="border-top:1px solid var(--border-hairline); padding-top:12px; display:flex; align-items:center; justify-content:space-between;">
-            <span id="settingsConsentState" class="muted-caption">Consent: Active</span>
-            <button type="button" class="btn-mono btn-xs" id="btnReviewTerms">Review Terms &amp; Security</button>
-          </div>
+          <input type="range" id="setOpticAura" min="0.5" max="2.4" step="0.05" value="1.30" />
         </div>
 
-        <div class="row-between" style="border-top:1px solid var(--border-hairline); padding-top:12px;">
-          <button type="button" class="link-text-btn" id="btnFooterTerms">Terms &amp; Security</button>
-          <button type="button" class="btn-primary" id="btnSaveSettings">Save Settings</button>
+        <div class="field-group">
+          <div class="row-between">
+            <label class="field-label" for="setOpticTendril">DENDRITIC TENDRIL OPACITY</label>
+            <span id="lblOpticTendril" class="mono-dim">0.82</span>
+          </div>
+          <input type="range" id="setOpticTendril" min="0.2" max="1.0" step="0.02" value="0.82" />
+        </div>
+
+        <div class="field-group">
+          <div class="row-between">
+            <label class="field-label" for="setOpticPacket">PHOTON PACKET VELOCITY</label>
+            <span id="lblOpticPacket" class="mono-dim">1.10</span>
+          </div>
+          <input type="range" id="setOpticPacket" min="0.2" max="2.5" step="0.1" value="1.10" />
+        </div>
+
+        <div class="field-group">
+          <div class="row-between">
+            <label class="field-label" for="setOpticRepulsion">ELECTROSTATIC REPULSION</label>
+            <span id="lblOpticRepulsion" class="mono-dim">900</span>
+          </div>
+          <input type="range" id="setOpticRepulsion" min="300" max="1800" step="50" value="900" />
+        </div>
+      </div>
+
+      <!-- Tab 3: Vault & Privacy -->
+      <div id="stab-vault" class="settings-section">
+        <div class="vault-actions-grid">
+          <button type="button" id="btnExportJson" class="hud-btn">Export Vault JSON</button>
+          <button type="button" id="btnImportJson" class="hud-btn">Import Vault JSON</button>
+          <input type="file" id="inputImportJson" accept=".json,application/json" style="display: none;" />
+          <button type="button" id="btnResetBlueprint" class="hud-btn">Restore 100-Node Constellation</button>
+          <button type="button" id="btnWipeToRoot" class="hud-btn danger-btn">Wipe to Soma Root</button>
+        </div>
+
+        <div class="consent-status-box">
+          <span id="settingsConsentState" class="mono-dim">Consent: Active</span>
+          <button type="button" id="btnReviewTerms" class="hud-btn small-btn">Review Terms &amp; Storage</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btnSaveSettings" class="hud-btn accent-btn">Save Configuration</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: First-Visit Terms & Local Storage Consent -->
+  <div id="termsGateModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="termsModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="row-gap">
+          <h2 id="termsModalTitle" class="modal-title">CXRPOS PUBLIC RELEASE NOTICE</h2>
+          <span id="termsVersionBadge" class="mono-badge">v1.0.5</span>
+        </div>
+      </div>
+
+      <div id="termsTabBar" class="seg-group full-seg">
+        <button type="button" class="seg-tab active" data-ctab="overview">Architecture</button>
+        <button type="button" class="seg-tab" data-ctab="privacy">Zero-Telemetry</button>
+        <button type="button" class="seg-tab" data-ctab="byok">BYOK Keys</button>
+      </div>
+
+      <div id="csec-overview" class="consent-section active">
+        <p class="help-text">
+          Welcome to <strong>CXRPOS</strong>, a client-side spatial knowledge graph and interactive curriculum co-designer. All graph nodes, 5-joint neural tendrils, Markdown notes, and settings run 100% locally in your browser.
+        </p>
+      </div>
+
+      <div id="csec-privacy" class="consent-section">
+        <p class="help-text">
+          CXRPOS uses <strong>zero tracking cookies, zero analytics beacons, and zero remote databases</strong>. Browser <code>localStorage</code> is used exclusively to persist your constellation vault and consent preferences on this device.
+        </p>
+      </div>
+
+      <div id="csec-byok" class="consent-section">
+        <p class="help-text">
+          Optional Bring-Your-Own-Key (BYOK) credentials for Claude, Gemini, OpenAI, or OpenRouter are stored solely in <code>localStorage</code> and transmitted directly from your browser to the chosen provider endpoint when you synthesize.
+        </p>
+      </div>
+
+      <div class="modal-footer row-between">
+        <button type="button" id="btnConsentEssential" class="hud-btn">Essential Storage Only</button>
+        <button type="button" id="btnConsentAccept" class="hud-btn accent-btn">Accept &amp; Enter Constellation</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: What's New Changelog -->
+  <div id="whatsNewModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="whatsNewTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="whatsNewTitle" class="modal-title">WHAT'S NEW IN CXRPOS v1.0.5</h2>
+        <button type="button" id="btnCloseWhatsNew" class="hud-btn icon-only small-btn" title="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="whatsNewList" class="changelog-scroll"></div>
+
+      <div class="modal-footer row-between">
+        <span id="whatsNewFooterVersion" class="mono-dim">Release v1.0.5</span>
+        <div class="row-gap">
+          <button type="button" id="btnToggleHistory" class="hud-btn small-btn">View Full History</button>
+          <button type="button" id="btnAcknowledgeWhatsNew" class="hud-btn accent-btn small-btn" onclick="document.getElementById('btnCloseWhatsNew')?.click()">Continue</button>
         </div>
       </div>
     </div>
   </div>
 
-  <div id="toastBanner" class="toast-pill"></div>
+  <!-- Bottom Minimalist HUD Footer -->
+  <footer class="hud-footer">
+    <span>Drag canvas to glide • Drag nodes to flex tendrils • Pin manually in Studio • <code>F</code> to fit</span>
+    <div class="row-gap">
+      <button type="button" id="btnOpenChangelog" class="footer-link">Changelog</button>
+      <span>•</span>
+      <button type="button" id="btnFooterTerms" class="footer-link">Terms &amp; Local Storage</button>
+    </div>
+  </footer>
 
-  <script type="module" src="./js/app.js"></script>
+  <!-- Toast Notification Banner -->
+  <div id="toastBanner" class="toast-banner" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
