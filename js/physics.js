@@ -1,4 +1,4 @@
-const DENDRITIC_SECTORS = [
+export const DENDRITIC_SECTORS = [
   (-3 * Math.PI) / 4, // NW — Electric Violet (#a855f7)
   -Math.PI / 4,       // NE — Indigo / Lavender (#818cf8)
   Math.PI,            // W  — Bioluminescent Rose (#f43f5e)
@@ -7,7 +7,7 @@ const DENDRITIC_SECTORS = [
   Math.PI / 4         // SE — Warm Amber (#f59e0b)
 ];
 
-const TIER_RADII = [0, 240, 460, 680, 900, 1120];
+export const TIER_RADII = [0, 240, 460, 680, 900, 1120];
 const SPINE_SEGMENTS = 4; // 5 joints: p0 (source), p1, p2, p3 (interior), p4 (target)
 const TENDRIL_EXCLUSION_RADIUS = 22;
 const NODE_BUFFER_PADDING = 46;
@@ -68,7 +68,8 @@ class SpatialHashGrid {
 export class SpatialPhysicsEngine {
   constructor(store) {
     this.store = store;
-    this.layoutMode = store.vault.settings?.optics?.layoutMode || 'constellation';
+    this.layoutMode =
+      store?.vault?.settings?.optics?.layoutMode || 'constellation';
     this.dragNodeId = null;
     this.dragTargetX = 0;
     this.dragTargetY = 0;
@@ -79,8 +80,54 @@ export class SpatialPhysicsEngine {
     this.queryScratch = [];
     this.simTime = 0;
 
+    this.ensureStoreReady();
     this.expandCompactInitialVault();
     this.syncSpineChains();
+  }
+
+  ensureStoreReady() {
+    if (!this.store) return;
+    if (!this.store.vault) {
+      this.store.vault = { nodes: [], links: [], settings: {} };
+    }
+    if (!Array.isArray(this.store.vault.nodes)) {
+      this.store.vault.nodes = [];
+    }
+    if (!Array.isArray(this.store.links)) {
+      this.store.links = Array.isArray(this.store.vault.links)
+        ? this.store.vault.links
+        : [];
+    }
+    if (!(this.store.nodeMap instanceof Map)) {
+      this.store.nodeMap = new Map();
+    }
+    if (!(this.store.titleMap instanceof Map)) {
+      this.store.titleMap = new Map();
+    }
+
+    const nodes = this.store.vault.nodes;
+    if (this.store.nodeMap.size !== nodes.length) {
+      this.store.nodeMap.clear();
+      this.store.titleMap.clear();
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        if (!Number.isFinite(n.x)) n.x = 0;
+        if (!Number.isFinite(n.y)) n.y = 0;
+        if (typeof n.depth !== 'number') n.depth = i === 0 ? 0 : 1;
+        this.store.nodeMap.set(n.id, n);
+        if (n.title) {
+          this.store.titleMap.set(String(n.title).trim().toLowerCase(), n);
+        }
+      }
+    }
+
+    const links = this.store.links;
+    for (let i = 0; i < links.length; i++) {
+      const l = links[i];
+      if (!l.id) {
+        l.id = String(l.source) + '__' + String(l.target);
+      }
+    }
   }
 
   getNodeCollisionRadius(node) {
@@ -93,7 +140,7 @@ export class SpatialPhysicsEngine {
   }
 
   expandCompactInitialVault() {
-    const nodes = this.store.vault.nodes;
+    const nodes = this.store?.vault?.nodes;
     if (!nodes || nodes.length === 0) return;
 
     let maxDist = 0;
@@ -102,7 +149,6 @@ export class SpatialPhysicsEngine {
       if (dist > maxDist) maxDist = dist;
     }
 
-    // Upgrade legacy compact coordinate radii to spacious v1.0.4 tier radii (240/460/680/900)
     if (maxDist > 0 && maxDist < 660) {
       const scale = 900 / maxDist;
       for (let i = 0; i < nodes.length; i++) {
@@ -120,7 +166,7 @@ export class SpatialPhysicsEngine {
 
   setLayoutMode(mode) {
     this.layoutMode = mode === 'radial' ? 'radial' : 'constellation';
-    if (this.store.vault.settings?.optics) {
+    if (this.store?.vault?.settings?.optics) {
       this.store.vault.settings.optics.layoutMode = this.layoutMode;
     }
     if (this.layoutMode === 'radial') {
@@ -128,11 +174,9 @@ export class SpatialPhysicsEngine {
     }
   }
 
-  // Manual-Only Pinning: dragging attaches a taut spring tether (stiffness: 0.42)
-  // and releases smoothly on pointerup without ever setting node.pinned = true.
   beginTemporaryDrag(nodeId) {
     this.dragNodeId = nodeId;
-    const node = this.store.nodeMap.get(nodeId);
+    const node = this.store?.nodeMap?.get(nodeId);
     if (node) {
       this.dragTargetX = node.x;
       this.dragTargetY = node.y;
@@ -166,20 +210,27 @@ export class SpatialPhysicsEngine {
   }
 
   hashEdgeSeed(str) {
+    const s = String(str ?? 'edge_default');
     let h = 2166136261;
-    for (let i = 0; i < str.length; i++) {
-      h ^= str.charCodeAt(i);
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
       h = Math.imul(h, 16777619);
     }
     return (h >>> 0) / 4294967295;
   }
 
   syncSpineChains() {
+    this.ensureStoreReady();
+    const links = this.store?.links || [];
     const activeLinkIds = new Set();
 
-    for (let i = 0; i < this.store.links.length; i++) {
-      const link = this.store.links[i];
+    for (let i = 0; i < links.length; i++) {
+      const link = links[i];
+      if (!link.id) {
+        link.id = String(link.source) + '__' + String(link.target);
+      }
       activeLinkIds.add(link.id);
+
       const src = this.store.nodeMap.get(link.source);
       const dst = this.store.nodeMap.get(link.target);
       if (!src || !dst) continue;
@@ -220,6 +271,9 @@ export class SpatialPhysicsEngine {
         spine.targetId = link.target;
         spine.isPrimary = Boolean(link.isPrimary);
       }
+
+      // Expose 5-joint spine directly on link object for downstream consumers
+      link.spine = spine.joints;
     }
 
     for (const key of this.spineMap.keys()) {
@@ -236,7 +290,7 @@ export class SpatialPhysicsEngine {
 
   computeRadialTargets() {
     this.radialTargets.clear();
-    const nodes = this.store.vault.nodes;
+    const nodes = this.store?.vault?.nodes || [];
     if (nodes.length === 0) return;
 
     const root =
@@ -268,8 +322,8 @@ export class SpatialPhysicsEngine {
   }
 
   step() {
-    const nodes = this.store.vault.nodes;
-    const links = this.store.links;
+    const nodes = this.store?.vault?.nodes || [];
+    const links = this.store?.links || [];
     const count = nodes.length;
     if (count === 0) return;
 
@@ -281,7 +335,6 @@ export class SpatialPhysicsEngine {
       nodes.find((n) => (n.depth || 0) === 0) ||
       nodes[0];
 
-    // 1. Node-Level Layout Forces
     if (this.layoutMode === 'radial') {
       if (this.radialTargets.size !== count) {
         this.computeRadialTargets();
@@ -304,19 +357,19 @@ export class SpatialPhysicsEngine {
         n.y += (target.y - n.y) * 0.14;
       }
     } else {
-      // Anchor unpinned central Soma root softly at origin (0, 0)
       if (root && !root.pinned && root.id !== this.dragNodeId) {
         root.x += (0 - root.x) * 0.14;
         root.y += (0 - root.y) * 0.14;
       }
 
-      const repulsion = this.store.vault.settings?.optics?.repulsionForce || 900;
+      const repulsion =
+        this.store?.vault?.settings?.optics?.repulsionForce || 900;
       const forces = new Map();
       for (let i = 0; i < count; i++) {
         forces.set(nodes[i].id, { fx: 0, fy: 0 });
       }
 
-      // Broadphase Spatial Hash Grid for O(N) Node Repulsion + Hard-Shell Circle Separation
+      // Broadphase Spatial Hash Grid (120px cells) for O(N) Node Hard-Shell Separation
       this.spatialGrid.clear();
       for (let i = 0; i < count; i++) {
         const n = nodes[i];
@@ -335,7 +388,12 @@ export class SpatialPhysicsEngine {
         const fa = forces.get(a.id);
         const ra = this.getNodeCollisionRadius(a);
         const searchR = ra + NODE_BUFFER_PADDING + 190;
-        const candidates = this.spatialGrid.queryRadius(a.x, a.y, searchR, this.queryScratch);
+        const candidates = this.spatialGrid.queryRadius(
+          a.x,
+          a.y,
+          searchR,
+          this.queryScratch
+        );
 
         for (let c = 0; c < candidates.length; c++) {
           const cand = candidates[c];
@@ -360,22 +418,28 @@ export class SpatialPhysicsEngine {
           const nx = dx / dist;
           const ny = dy / dist;
 
-          // Hard-shell minimum separation (nodeA.radius + nodeB.radius + 46px)
           const minSep = ra + rb + NODE_BUFFER_PADDING;
           if (dist < minSep) {
             const overlap = minSep - dist;
             const push = overlap * 0.36;
-            if (!a.pinned && a.id !== this.dragNodeId && (!root || a.id !== root.id)) {
+            if (
+              !a.pinned &&
+              a.id !== this.dragNodeId &&
+              (!root || a.id !== root.id)
+            ) {
               a.x -= nx * push;
               a.y -= ny * push;
             }
-            if (!b.pinned && b.id !== this.dragNodeId && (!root || b.id !== root.id)) {
+            if (
+              !b.pinned &&
+              b.id !== this.dragNodeId &&
+              (!root || b.id !== root.id)
+            ) {
               b.x += nx * push;
               b.y += ny * push;
             }
           }
 
-          // Smooth Coulomb electrostatic spacing
           const distSq = Math.max(400, dist * dist);
           const mag = (repulsion * 1.45) / distSq;
           fa.fx -= nx * mag;
@@ -385,7 +449,6 @@ export class SpatialPhysicsEngine {
         }
       }
 
-      // Hierarchical Spring Attraction along Primary Trunks & Secondary Synapses
       for (let i = 0; i < links.length; i++) {
         const link = links[i];
         const src = this.store.nodeMap.get(link.source);
@@ -393,11 +456,7 @@ export class SpatialPhysicsEngine {
         if (!src || !dst) continue;
 
         const maxD = Math.max(src.depth || 0, dst.depth || 0);
-        const idealLen = link.isPrimary
-          ? maxD <= 1
-            ? 240
-            : 215
-          : 280;
+        const idealLen = link.isPrimary ? (maxD <= 1 ? 240 : 215) : 280;
         const stiffness = link.isPrimary ? 0.044 : 0.008;
 
         const dx = dst.x - src.x;
@@ -409,13 +468,16 @@ export class SpatialPhysicsEngine {
 
         const fSrc = forces.get(src.id);
         const fDst = forces.get(dst.id);
-        fSrc.fx += px;
-        fSrc.fy += py;
-        fDst.fx -= px;
-        fDst.fy -= py;
+        if (fSrc) {
+          fSrc.fx += px;
+          fSrc.fy += py;
+        }
+        if (fDst) {
+          fDst.fx -= px;
+          fDst.fy -= py;
+        }
       }
 
-      // Outward Dendritic Growth Bias across Wide Angular Sectors (240 / 460 / 680 / 900)
       const depthOneNodes = nodes.filter((n) => (n.depth || 0) === 1);
       for (let idx = 0; idx < depthOneNodes.length; idx++) {
         const trunkNode = depthOneNodes[idx];
@@ -424,8 +486,10 @@ export class SpatialPhysicsEngine {
         const tx = Math.cos(targetAngle) * TIER_RADII[1];
         const ty = Math.sin(targetAngle) * TIER_RADII[1];
         const f = forces.get(trunkNode.id);
-        f.fx += (tx - trunkNode.x) * 0.022;
-        f.fy += (ty - trunkNode.y) * 0.022;
+        if (f) {
+          f.fx += (tx - trunkNode.x) * 0.022;
+          f.fy += (ty - trunkNode.y) * 0.022;
+        }
       }
 
       for (let i = 0; i < count; i++) {
@@ -441,11 +505,12 @@ export class SpatialPhysicsEngine {
         const gy = Math.sin(pAngle) * desiredTierR;
 
         const f = forces.get(n.id);
-        f.fx += (gx - n.x) * 0.011;
-        f.fy += (gy - n.y) * 0.011;
+        if (f) {
+          f.fx += (gx - n.x) * 0.011;
+          f.fy += (gy - n.y) * 0.011;
+        }
       }
 
-      // Integrate Node Velocities + Taut Drag Spring Tether (stiffness: 0.42)
       for (let i = 0; i < count; i++) {
         const n = nodes[i];
         if (n.pinned) {
@@ -467,6 +532,7 @@ export class SpatialPhysicsEngine {
         if (root && n.id === root.id) continue;
 
         const f = forces.get(n.id);
+        if (!f) continue;
         const v = this.getNodeVelocity(n.id);
 
         v.vx = (v.vx + f.fx) * 0.76;
@@ -485,7 +551,6 @@ export class SpatialPhysicsEngine {
       }
     }
 
-    // 2. 5-Joint Verlet / Spring Spine Chains + Line-to-Line & Line-to-Node Exclusion Hitboxes
     this.stepWormTendrils();
   }
 
@@ -493,7 +558,6 @@ export class SpatialPhysicsEngine {
     const spines = Array.from(this.spineMap.values());
     if (spines.length === 0) return;
 
-    // Verlet integration + harmonic sinusoidal wave impulse perpendicular to spine
     for (let s = 0; s < spines.length; s++) {
       const spine = spines[s];
       const src = this.store.nodeMap.get(spine.sourceId);
@@ -537,9 +601,8 @@ export class SpatialPhysicsEngine {
       }
     }
 
-    // Populate Spatial Hash Grid with all nodes + interior spine joints (p1, p2, p3) + segment midpoints
     this.spatialGrid.clear();
-    const nodes = this.store.vault.nodes;
+    const nodes = this.store?.vault?.nodes || [];
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
       const nr = this.getNodeCollisionRadius(n);
@@ -555,7 +618,6 @@ export class SpatialPhysicsEngine {
       const spine = spines[s];
       const joints = spine.joints;
 
-      // Register interior joints p1, p2, p3
       for (let j = 1; j < SPINE_SEGMENTS; j++) {
         const sample = {
           kind: 'joint',
@@ -568,10 +630,14 @@ export class SpatialPhysicsEngine {
           y: joints[j].y
         };
         proxySamples.push(sample);
-        this.spatialGrid.insertPoint(sample.x, sample.y, TENDRIL_EXCLUSION_RADIUS, sample);
+        this.spatialGrid.insertPoint(
+          sample.x,
+          sample.y,
+          TENDRIL_EXCLUSION_RADIUS,
+          sample
+        );
       }
 
-      // Register segment midpoints m01, m12, m23, m34
       for (let seg = 0; seg < SPINE_SEGMENTS; seg++) {
         const ja = joints[seg];
         const jb = joints[seg + 1];
@@ -588,18 +654,33 @@ export class SpatialPhysicsEngine {
           y: my
         };
         proxySamples.push(midSample);
-        this.spatialGrid.insertPoint(mx, my, TENDRIL_EXCLUSION_RADIUS, midSample);
+        this.spatialGrid.insertPoint(
+          mx,
+          my,
+          TENDRIL_EXCLUSION_RADIUS,
+          midSample
+        );
       }
     }
 
-    // Pairwise Line-to-Line & Line-to-Node Exclusion Resolution (22px hitbox)
     const minLineSep = TENDRIL_EXCLUSION_RADIUS * 2;
     for (let p = 0; p < proxySamples.length; p++) {
       const sample = proxySamples[p];
-      const sx = sample.kind === 'joint' ? sample.jointA.x : (sample.jointA.x + sample.jointB.x) * 0.5;
-      const sy = sample.kind === 'joint' ? sample.jointA.y : (sample.jointA.y + sample.jointB.y) * 0.5;
+      const sx =
+        sample.kind === 'joint'
+          ? sample.jointA.x
+          : (sample.jointA.x + sample.jointB.x) * 0.5;
+      const sy =
+        sample.kind === 'joint'
+          ? sample.jointA.y
+          : (sample.jointA.y + sample.jointB.y) * 0.5;
 
-      const hits = this.spatialGrid.queryRadius(sx, sy, minLineSep + 18, this.queryScratch);
+      const hits = this.spatialGrid.queryRadius(
+        sx,
+        sy,
+        minLineSep + 18,
+        this.queryScratch
+      );
       for (let h = 0; h < hits.length; h++) {
         const other = hits[h];
 
@@ -627,8 +708,14 @@ export class SpatialPhysicsEngine {
             }
           }
         } else if (other.spineIndex > sample.spineIndex) {
-          const ox = other.kind === 'joint' ? other.jointA.x : (other.jointA.x + other.jointB.x) * 0.5;
-          const oy = other.kind === 'joint' ? other.jointA.y : (other.jointA.y + other.jointB.y) * 0.5;
+          const ox =
+            other.kind === 'joint'
+              ? other.jointA.x
+              : (other.jointA.x + other.jointB.x) * 0.5;
+          const oy =
+            other.kind === 'joint'
+              ? other.jointA.y
+              : (other.jointA.y + other.jointB.y) * 0.5;
           let dx = sx - ox;
           let dy = sy - oy;
           let dist = Math.hypot(dx, dy);
@@ -660,7 +747,6 @@ export class SpatialPhysicsEngine {
       }
     }
 
-    // Distance & Smoothness Constraint Relaxation along each 5-joint chain
     for (let s = 0; s < spines.length; s++) {
       const spine = spines[s];
       const joints = spine.joints;
@@ -690,7 +776,6 @@ export class SpatialPhysicsEngine {
           b.y -= dy * diff * wB;
         }
 
-        // Laplacian smoothing on interior joints so curves stay fluid
         for (let j = 1; j < SPINE_SEGMENTS; j++) {
           const prev = joints[j - 1];
           const curr = joints[j];
@@ -702,3 +787,5 @@ export class SpatialPhysicsEngine {
     }
   }
 }
+
+export default SpatialPhysicsEngine;
