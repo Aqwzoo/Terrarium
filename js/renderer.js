@@ -1,4 +1,4 @@
-const TRUNK_PALETTES = {
+export const TRUNK_PALETTES = {
   NW: {
     id: 'NW',
     name: 'Violet',
@@ -91,9 +91,10 @@ function classifyTrunkByAngle(x, y) {
 }
 
 function hashEdgeSeed(str) {
+  const s = String(str ?? 'edge_default');
   let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
   return (h >>> 0) / 4294967295;
@@ -102,7 +103,7 @@ function hashEdgeSeed(str) {
 export class BioluminescentCanvasRenderer {
   constructor(canvas, store, physics, callbacks = {}) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
+    this.ctx = canvas ? canvas.getContext('2d') : null;
     this.store = store;
     this.physics = physics;
     this.onSelectNode = callbacks.onSelectNode || (() => {});
@@ -138,11 +139,14 @@ export class BioluminescentCanvasRenderer {
     this.twigCache = new Map();
     this.zoomReadoutEl = document.getElementById('zoomLevelReadout');
 
-    this.bindEvents();
-    this.resize();
+    if (this.canvas && this.ctx) {
+      this.bindEvents();
+      this.resize();
+    }
   }
 
   resize() {
+    if (!this.canvas) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -193,10 +197,11 @@ export class BioluminescentCanvasRenderer {
       return TRUNK_PALETTES.SOMA;
     }
 
+    const nodeMap = this.store?.nodeMap;
     let cursor = node;
     const visited = new Set([cursor.id]);
-    while (cursor && cursor.parentId) {
-      const parent = this.store.nodeMap.get(cursor.parentId);
+    while (cursor && cursor.parentId && nodeMap) {
+      const parent = nodeMap.get(cursor.parentId);
       if (!parent || visited.has(parent.id)) break;
       if ((parent.depth || 0) === 0) break;
       visited.add(parent.id);
@@ -209,18 +214,19 @@ export class BioluminescentCanvasRenderer {
   }
 
   getEdgeTwigs(linkId, isPrimary) {
-    if (this.twigCache.has(linkId)) {
-      return this.twigCache.get(linkId);
+    const safeId = String(linkId ?? 'edge_default');
+    if (this.twigCache.has(safeId)) {
+      return this.twigCache.get(safeId);
     }
 
-    const baseSeed = hashEdgeSeed(linkId);
+    const baseSeed = hashEdgeSeed(safeId);
     const twigCount = isPrimary ? 6 : 3;
     const twigs = [];
 
     for (let i = 0; i < twigCount; i++) {
-      const s1 = hashEdgeSeed(linkId + '_t_' + i);
-      const s2 = hashEdgeSeed(linkId + '_a_' + i);
-      const s3 = hashEdgeSeed(linkId + '_l_' + i);
+      const s1 = hashEdgeSeed(safeId + '_t_' + i);
+      const s2 = hashEdgeSeed(safeId + '_a_' + i);
+      const s3 = hashEdgeSeed(safeId + '_l_' + i);
 
       const tPos = 0.22 + ((i + s1 * 0.65) / twigCount) * 0.64;
       const side = (i % 2 === 0 ? 1 : -1) * (baseSeed > 0.5 ? 1 : -1);
@@ -237,18 +243,19 @@ export class BioluminescentCanvasRenderer {
       });
     }
 
-    this.twigCache.set(linkId, twigs);
+    this.twigCache.set(safeId, twigs);
     return twigs;
   }
 
   hitTest(sx, sy) {
+    const nodes = this.store?.vault?.nodes || [];
     const world = this.screenToWorld(sx, sy);
     const pad = 12 / this.cam.zoom;
     let closest = null;
     let bestDist = Infinity;
 
-    for (let i = this.store.vault.nodes.length - 1; i >= 0; i--) {
-      const n = this.store.vault.nodes[i];
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const n = nodes[i];
       const r = this.getNodeRadius(n) + pad;
       const d = Math.hypot(world.x - n.x, world.y - n.y);
       if (d <= r && d < bestDist) {
@@ -260,7 +267,7 @@ export class BioluminescentCanvasRenderer {
   }
 
   fitOverview() {
-    const nodes = this.store.vault.nodes;
+    const nodes = this.store?.vault?.nodes || [];
     this.cam.panVx = 0;
     this.cam.panVy = 0;
 
@@ -289,8 +296,8 @@ export class BioluminescentCanvasRenderer {
     const cy = (minY + maxY) * 0.5;
     const spanX = Math.max(360, maxX - minX + 320);
     const spanY = Math.max(360, maxY - minY + 320);
-    const zx = (window.innerWidth * 0.80) / spanX;
-    const zy = (window.innerHeight * 0.80) / spanY;
+    const zx = (window.innerWidth * 0.8) / spanX;
+    const zy = (window.innerHeight * 0.8) / spanY;
 
     this.cam.targetX = cx;
     this.cam.targetY = cy;
@@ -311,11 +318,12 @@ export class BioluminescentCanvasRenderer {
   }
 
   burstNodePulses(nodeId) {
-    const speedScale = this.store.vault.settings?.optics?.packetSpeed || 1.10;
+    const speedScale = this.store?.vault?.settings?.optics?.packetSpeed || 1.1;
     const trunkCache = new Map();
+    const links = this.store?.links || [];
 
-    for (let i = 0; i < this.store.links.length; i++) {
-      const link = this.store.links[i];
+    for (let i = 0; i < links.length; i++) {
+      const link = links[i];
       if (link.source === nodeId || link.target === nodeId) {
         const src = this.store.nodeMap.get(link.source);
         const dst = this.store.nodeMap.get(link.target);
@@ -352,7 +360,6 @@ export class BioluminescentCanvasRenderer {
       this.pointer.lastY = e.clientY;
       this.pointer.lastMoveTime = performance.now();
 
-      // Stop any ongoing glide immediately on touch/click for zero-latency control
       this.cam.panVx = 0;
       this.cam.panVy = 0;
       this.cam.isAnimatingTarget = false;
@@ -360,7 +367,7 @@ export class BioluminescentCanvasRenderer {
       const hit = e.button === 0 ? this.hitTest(e.clientX, e.clientY) : null;
       if (hit) {
         this.pointer.dragNodeId = hit.id;
-        this.physics.beginTemporaryDrag(hit.id);
+        this.physics?.beginTemporaryDrag(hit.id);
         this.canvas.style.cursor = 'grabbing';
       } else {
         this.pointer.dragNodeId = null;
@@ -378,15 +385,23 @@ export class BioluminescentCanvasRenderer {
       this.pointer.lastMoveTime = now;
 
       if (this.pointer.isDown) {
-        if (Math.hypot(e.clientX - this.pointer.startX, e.clientY - this.pointer.startY) > 3) {
+        if (
+          Math.hypot(
+            e.clientX - this.pointer.startX,
+            e.clientY - this.pointer.startY
+          ) > 3
+        ) {
           this.pointer.moved = true;
         }
 
         if (this.pointer.dragNodeId) {
           const worldPt = this.screenToWorld(e.clientX, e.clientY);
-          this.physics.moveTemporaryDrag(this.pointer.dragNodeId, worldPt.x, worldPt.y);
+          this.physics?.moveTemporaryDrag(
+            this.pointer.dragNodeId,
+            worldPt.x,
+            worldPt.y
+          );
         } else {
-          // 1:1 immediate zero-lag cursor displacement + smoothed velocity sampling
           const worldDx = dx / this.cam.zoom;
           const worldDy = dy / this.cam.zoom;
           this.cam.x -= worldDx;
@@ -394,8 +409,8 @@ export class BioluminescentCanvasRenderer {
           this.cam.targetX = this.cam.x;
           this.cam.targetY = this.cam.y;
 
-          this.cam.panVx = this.cam.panVx * 0.45 + (-worldDx) * 0.55;
-          this.cam.panVy = this.cam.panVy * 0.45 + (-worldDy) * 0.55;
+          this.cam.panVx = this.cam.panVx * 0.45 + -worldDx * 0.55;
+          this.cam.panVy = this.cam.panVy * 0.45 + -worldDy * 0.55;
         }
         return;
       }
@@ -410,7 +425,6 @@ export class BioluminescentCanvasRenderer {
         this.canvas.releasePointerCapture(e.pointerId);
       }
 
-      // If pointer rested > 55ms before release, zero momentum so stopped drags don't drift
       if (performance.now() - this.pointer.lastMoveTime > 55) {
         this.cam.panVx = 0;
         this.cam.panVy = 0;
@@ -421,7 +435,7 @@ export class BioluminescentCanvasRenderer {
 
       this.pointer.isDown = false;
       this.pointer.dragNodeId = null;
-      this.physics.endTemporaryDrag();
+      this.physics?.endTemporaryDrag();
       this.canvas.classList.remove('grabbing');
 
       if (draggedId && wasMoved) {
@@ -446,11 +460,16 @@ export class BioluminescentCanvasRenderer {
         this.cam.panVy = 0;
         const worldBefore = this.screenToWorld(e.clientX, e.clientY);
         const factor = Math.exp(-e.deltaY * 0.0025);
-        const nextZoom = Math.min(4.5, Math.max(0.08, this.cam.targetZoom * factor));
+        const nextZoom = Math.min(
+          4.5,
+          Math.max(0.08, this.cam.targetZoom * factor)
+        );
 
         this.cam.targetZoom = nextZoom;
-        this.cam.targetX = worldBefore.x - (e.clientX - window.innerWidth * 0.5) / nextZoom;
-        this.cam.targetY = worldBefore.y - (e.clientY - window.innerHeight * 0.5) / nextZoom;
+        this.cam.targetX =
+          worldBefore.x - (e.clientX - window.innerWidth * 0.5) / nextZoom;
+        this.cam.targetY =
+          worldBefore.y - (e.clientY - window.innerHeight * 0.5) / nextZoom;
         this.cam.isAnimatingTarget = true;
       },
       { passive: false }
@@ -458,8 +477,13 @@ export class BioluminescentCanvasRenderer {
   }
 
   start() {
+    if (!this.canvas || !this.ctx) return;
     const loop = () => {
-      this.renderFrame();
+      try {
+        this.renderFrame();
+      } catch (err) {
+        console.error('CXRPOS Render Frame Error:', err);
+      }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -476,9 +500,8 @@ export class BioluminescentCanvasRenderer {
       const p2 = joints[i + 1];
       const p3 = joints[Math.min(n - 1, i + 2)];
 
-      const steps = i === n - 2 ? subdivisions : subdivisions;
-      for (let s = 0; s < steps; s++) {
-        const t = s / steps;
+      for (let s = 0; s < subdivisions; s++) {
+        const t = s / subdivisions;
         const t2 = t * t;
         const t3 = t2 * t;
 
@@ -504,8 +527,12 @@ export class BioluminescentCanvasRenderer {
   }
 
   samplePolylineAt(samples, t) {
-    if (!samples || samples.length === 0) return { x: 0, y: 0, tx: 1, ty: 0 };
-    if (samples.length === 1) return { x: samples[0].x, y: samples[0].y, tx: 1, ty: 0 };
+    if (!samples || samples.length === 0) {
+      return { x: 0, y: 0, tx: 1, ty: 0 };
+    }
+    if (samples.length === 1) {
+      return { x: samples[0].x, y: samples[0].y, tx: 1, ty: 0 };
+    }
 
     const clamped = Math.max(0, Math.min(1, t));
     const exactIdx = clamped * (samples.length - 1);
@@ -527,16 +554,29 @@ export class BioluminescentCanvasRenderer {
     };
   }
 
-  renderDendriticLayer(ctx, zoom, curveCache, trunkCache, litSet, focusId, motionOffsetX, motionOffsetY, alphaScale) {
-    const tendrilOpacity = (this.store.vault.settings?.optics?.tendrilOpacity || 0.82) * alphaScale;
-    const auraScale = this.store.vault.settings?.optics?.auraScale || 1.30;
+  renderDendriticLayer(
+    ctx,
+    zoom,
+    curveCache,
+    trunkCache,
+    litSet,
+    focusId,
+    motionOffsetX,
+    motionOffsetY,
+    alphaScale
+  ) {
+    const tendrilOpacity =
+      (this.store?.vault?.settings?.optics?.tendrilOpacity || 0.82) *
+      alphaScale;
+    const auraScale = this.store?.vault?.settings?.optics?.auraScale || 1.3;
+    const links = this.store?.links || [];
+    const nodes = this.store?.vault?.nodes || [];
 
     ctx.save();
     ctx.translate(motionOffsetX, motionOffsetY);
 
-    // 1. Render Tapered Catmull-Rom Worm Spines + Deterministic Sub-Branch Twigs
-    for (let idx = 0; idx < this.store.links.length; idx++) {
-      const link = this.store.links[idx];
+    for (let idx = 0; idx < links.length; idx++) {
+      const link = links[idx];
       const src = this.store.nodeMap.get(link.source);
       const dst = this.store.nodeMap.get(link.target);
       if (!src || !dst) continue;
@@ -566,21 +606,20 @@ export class BioluminescentCanvasRenderer {
       const palB = this.resolveNodeTrunkPalette(dst, trunkCache);
       const maxDepth = Math.max(src.depth || 0, dst.depth || 0);
       const baseStroke = this.getBranchStrokeWidth(maxDepth, isDirect);
-      const zoomScale = 1 / Math.pow(zoom, 0.30);
+      const zoomScale = 1 / Math.pow(zoom, 0.3);
 
-      // Soft Saturated Halo Stroke (source-over, preserving true hue without white-out)
       ctx.beginPath();
       ctx.moveTo(samples[0].x, samples[0].y);
       for (let s = 1; s < samples.length; s++) {
         ctx.lineTo(samples[s].x, samples[s].y);
       }
-      ctx.strokeStyle = 'rgba(' + palB.rgb + ', ' + (drawAlpha * 0.24).toFixed(3) + ')';
+      ctx.strokeStyle =
+        'rgba(' + palB.rgb + ', ' + (drawAlpha * 0.24).toFixed(3) + ')';
       ctx.lineWidth = baseStroke * 2.5 * zoomScale;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.stroke();
 
-      // Tapered Inner Filament Polygon (3.2px at trunk tapering smoothly to 0.7px at terminals)
       const wStart = baseStroke * 0.56 * zoomScale;
       const wEnd = Math.max(0.28, baseStroke * 0.22) * zoomScale;
       const leftPts = [];
@@ -596,11 +635,22 @@ export class BioluminescentCanvasRenderer {
         const ny = dx / len;
         const t = s / (samples.length - 1);
         const halfW = wStart + (wEnd - wStart) * t;
-        leftPts.push({ x: samples[s].x + nx * halfW, y: samples[s].y + ny * halfW });
-        rightPts.push({ x: samples[s].x - nx * halfW, y: samples[s].y - ny * halfW });
+        leftPts.push({
+          x: samples[s].x + nx * halfW,
+          y: samples[s].y + ny * halfW
+        });
+        rightPts.push({
+          x: samples[s].x - nx * halfW,
+          y: samples[s].y - ny * halfW
+        });
       }
 
-      ctx.fillStyle = 'rgba(' + palB.rgb + ', ' + Math.min(0.98, drawAlpha * 0.94).toFixed(3) + ')';
+      ctx.fillStyle =
+        'rgba(' +
+        palB.rgb +
+        ', ' +
+        Math.min(0.98, drawAlpha * 0.94).toFixed(3) +
+        ')';
       ctx.beginPath();
       ctx.moveTo(leftPts[0].x, leftPts[0].y);
       for (let s = 1; s < leftPts.length; s++) {
@@ -612,20 +662,24 @@ export class BioluminescentCanvasRenderer {
       ctx.closePath();
       ctx.fill();
 
-      // Bright Thin Axial Core Thread
       ctx.beginPath();
       ctx.moveTo(samples[0].x, samples[0].y);
       for (let s = 1; s < samples.length; s++) {
         ctx.lineTo(samples[s].x, samples[s].y);
       }
-      ctx.strokeStyle = 'rgba(' + palB.coreRgb + ', ' + Math.min(0.92, drawAlpha * 0.68).toFixed(3) + ')';
+      ctx.strokeStyle =
+        'rgba(' +
+        palB.coreRgb +
+        ', ' +
+        Math.min(0.92, drawAlpha * 0.68).toFixed(3) +
+        ')';
       ctx.lineWidth = Math.max(0.45, baseStroke * 0.28) * zoomScale;
       ctx.stroke();
 
-      // Deterministic Secondary Dendritic Twigs & Micro-Synapse Tips (only on primary pass & zoom >= 0.32)
-      if (alphaScale === 1 && zoom >= 0.30) {
+      if (alphaScale === 1 && zoom >= 0.3) {
         const twigs = this.getEdgeTwigs(link.id, link.isPrimary);
-        const twigAlpha = drawAlpha * Math.min(1, (zoom - 0.28) / 0.25) * 0.72;
+        const twigAlpha =
+          drawAlpha * Math.min(1, (zoom - 0.28) / 0.25) * 0.72;
         if (twigAlpha > 0.03) {
           for (let tw = 0; tw < twigs.length; tw++) {
             const twig = twigs[tw];
@@ -644,12 +698,17 @@ export class BioluminescentCanvasRenderer {
             ctx.beginPath();
             ctx.moveTo(anchor.x, anchor.y);
             ctx.quadraticCurveTo(mx, my, ex, ey);
-            ctx.strokeStyle = 'rgba(' + palB.rgb + ', ' + twigAlpha.toFixed(3) + ')';
+            ctx.strokeStyle =
+              'rgba(' + palB.rgb + ', ' + twigAlpha.toFixed(3) + ')';
             ctx.lineWidth = Math.max(0.45, 0.85 * zoomScale);
             ctx.stroke();
 
-            // Glowing Micro-Synapse Pinpoint Tip
-            ctx.fillStyle = 'rgba(' + palB.coreRgb + ', ' + Math.min(1, twigAlpha * 1.25).toFixed(3) + ')';
+            ctx.fillStyle =
+              'rgba(' +
+              palB.coreRgb +
+              ', ' +
+              Math.min(1, twigAlpha * 1.25).toFixed(3) +
+              ')';
             ctx.beginPath();
             ctx.arc(ex, ey, Math.max(0.85, 1.35 * zoomScale), 0, Math.PI * 2);
             ctx.fill();
@@ -661,7 +720,12 @@ export class BioluminescentCanvasRenderer {
               ctx.beginPath();
               ctx.moveTo(mx, my);
               ctx.lineTo(fx, fy);
-              ctx.strokeStyle = 'rgba(' + palB.rgb + ', ' + (twigAlpha * 0.78).toFixed(3) + ')';
+              ctx.strokeStyle =
+                'rgba(' +
+                palB.rgb +
+                ', ' +
+                (twigAlpha * 0.78).toFixed(3) +
+                ')';
               ctx.lineWidth = Math.max(0.35, 0.6 * zoomScale);
               ctx.stroke();
 
@@ -674,17 +738,19 @@ export class BioluminescentCanvasRenderer {
       }
     }
 
-    // 2. Render Nodes with Dark Obsidian Backing Halos (rgba(0, 0, 0, 0.85)) & True Preserved Colors
-    for (let i = 0; i < this.store.vault.nodes.length; i++) {
-      const node = this.store.vault.nodes[i];
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
       const depth = node.depth || 0;
       const isSelected = node.id === this.selectedNodeId;
       const isHovered = node.id === this.hoveredNodeId;
-      const isNeighbor = focusId && litSet.has(node.id) && !isSelected && !isHovered;
+      const isNeighbor =
+        focusId && litSet.has(node.id) && !isSelected && !isHovered;
       const pal = this.resolveNodeTrunkPalette(node, trunkCache);
 
-      const targetAlpha = (!focusId || litSet.has(node.id) ? 1.0 : 0.24) * alphaScale;
-      const targetBoost = isHovered || isSelected ? 1.0 : isNeighbor ? 0.55 : 0.0;
+      const targetAlpha =
+        (!focusId || litSet.has(node.id) ? 1.0 : 0.24) * alphaScale;
+      const targetBoost =
+        isHovered || isSelected ? 1.0 : isNeighbor ? 0.55 : 0.0;
 
       if (alphaScale === 1) {
         if (typeof node._visAlpha !== 'number') node._visAlpha = targetAlpha;
@@ -702,12 +768,21 @@ export class BioluminescentCanvasRenderer {
       ctx.save();
       ctx.globalAlpha = drawAlpha;
 
-      // Saturated Colored Outer Aura (source-over, never blowing out to white)
-      const auraGrad = ctx.createRadialGradient(node.x, node.y, coreR * 0.4, node.x, node.y, auraR);
-      const cOp = Math.min(0.62, (depth === 0 ? 0.44 : 0.30) + boost * 0.25);
-      const mOp = Math.min(0.28, (depth === 0 ? 0.18 : 0.10) + boost * 0.12);
+      const auraGrad = ctx.createRadialGradient(
+        node.x,
+        node.y,
+        coreR * 0.4,
+        node.x,
+        node.y,
+        auraR
+      );
+      const cOp = Math.min(0.62, (depth === 0 ? 0.44 : 0.3) + boost * 0.25);
+      const mOp = Math.min(0.28, (depth === 0 ? 0.18 : 0.1) + boost * 0.12);
       auraGrad.addColorStop(0, 'rgba(' + pal.rgb + ', ' + cOp.toFixed(3) + ')');
-      auraGrad.addColorStop(0.48, 'rgba(' + pal.rgb + ', ' + mOp.toFixed(3) + ')');
+      auraGrad.addColorStop(
+        0.48,
+        'rgba(' + pal.rgb + ', ' + mOp.toFixed(3) + ')'
+      );
       auraGrad.addColorStop(1, 'rgba(' + pal.rgb + ', 0)');
 
       ctx.fillStyle = auraGrad;
@@ -715,14 +790,13 @@ export class BioluminescentCanvasRenderer {
       ctx.arc(node.x, node.y, auraR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Dark Obsidian Backing Halo (rgba(0, 0, 0, 0.85)) isolating node core from underlying tendrils
+      // Dark Obsidian Backing Halo (rgba(0, 0, 0, 0.85))
       const obsidianR = coreR + 3.2;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
       ctx.beginPath();
       ctx.arc(node.x, node.y, obsidianR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Crisp Orbital Ring
       if (depth <= 1 || isSelected || isHovered || isNeighbor) {
         const ringR = coreR + (isSelected || isHovered ? 3.6 : 2.2);
         ctx.beginPath();
@@ -736,7 +810,6 @@ export class BioluminescentCanvasRenderer {
         ctx.stroke();
       }
 
-      // Richly Saturated Node Core (preserves true Cyan/Violet/Indigo/Rose/Emerald/Amber hue)
       const coreGrad = ctx.createRadialGradient(
         node.x - coreR * 0.24,
         node.y - coreR * 0.24,
@@ -774,31 +847,37 @@ export class BioluminescentCanvasRenderer {
   }
 
   renderFrame() {
+    if (!this.canvas || !this.ctx) return;
+
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     const w = window.innerWidth;
     const h = window.innerHeight;
 
-    if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) {
+    if (
+      this.canvas.width !== Math.round(w * dpr) ||
+      this.canvas.height !== Math.round(h * dpr)
+    ) {
       this.resize();
     }
 
-    // Zero-lag Camera Kinematics + Exponential Momentum Glide (panVx *= 0.90; panVy *= 0.90)
     let frameVelX = 0;
     let frameVelY = 0;
 
     if (this.pointer.isDown && !this.pointer.dragNodeId) {
-      // Direct 1:1 tracking while dragging; velocity comes from sampled pointer delta
       frameVelX = this.cam.panVx;
       frameVelY = this.cam.panVy;
-    } else if (!this.pointer.isDown && (Math.abs(this.cam.panVx) > 0.04 || Math.abs(this.cam.panVy) > 0.04)) {
+    } else if (
+      !this.pointer.isDown &&
+      (Math.abs(this.cam.panVx) > 0.04 || Math.abs(this.cam.panVy) > 0.04)
+    ) {
       this.cam.x += this.cam.panVx;
       this.cam.y += this.cam.panVy;
       this.cam.targetX = this.cam.x;
       this.cam.targetY = this.cam.y;
       frameVelX = this.cam.panVx;
       frameVelY = this.cam.panVy;
-      this.cam.panVx *= 0.90;
-      this.cam.panVy *= 0.90;
+      this.cam.panVx *= 0.9;
+      this.cam.panVy *= 0.9;
       if (Math.hypot(this.cam.panVx, this.cam.panVy) < 0.04) {
         this.cam.panVx = 0;
         this.cam.panVy = 0;
@@ -810,44 +889,48 @@ export class BioluminescentCanvasRenderer {
       this.cam.y += dy * 0.24;
       frameVelX = dx * 0.24;
       frameVelY = dy * 0.24;
-      if (Math.hypot(dx, dy) < 0.15 && Math.abs(this.cam.targetZoom - this.cam.zoom) < 0.002) {
+      if (
+        Math.hypot(dx, dy) < 0.15 &&
+        Math.abs(this.cam.targetZoom - this.cam.zoom) < 0.002
+      ) {
         this.cam.x = this.cam.targetX;
         this.cam.y = this.cam.targetY;
         this.cam.isAnimatingTarget = false;
       }
     }
 
-    this.cam.zoom += (this.cam.targetZoom - this.cam.zoom) * 0.30;
+    this.cam.zoom += (this.cam.targetZoom - this.cam.zoom) * 0.3;
 
     if (this.zoomReadoutEl) {
       this.zoomReadoutEl.textContent = Math.round(this.cam.zoom * 100) + '%';
     }
 
-    this.physics.step();
+    this.physics?.step();
 
-    // Instantaneous combined camera + active node-drag speed for velocity motion blur
-    const dragSpeed = this.physics.getActiveDragSpeed();
+    const dragSpeed = this.physics ? this.physics.getActiveDragSpeed() : 0;
     const camScreenVx = frameVelX * this.cam.zoom;
     const camScreenVy = frameVelY * this.cam.zoom;
     const motionSpeed = Math.hypot(camScreenVx, camScreenVy) + dragSpeed * 0.45;
 
+    const links = this.store?.links || [];
+    const nodes = this.store?.vault?.nodes || [];
     const trunkCache = new Map();
     const focusId = this.hoveredNodeId || this.selectedNodeId;
     const litSet = new Set();
+
     if (focusId) {
       litSet.add(focusId);
-      for (let i = 0; i < this.store.links.length; i++) {
-        const l = this.store.links[i];
+      for (let i = 0; i < links.length; i++) {
+        const l = links[i];
         if (l.source === focusId) litSet.add(l.target);
         if (l.target === focusId) litSet.add(l.source);
       }
     }
 
-    // Build Catmull-Rom spline polylines from live 5-joint physics chains
     const curveCache = new Map();
-    for (let i = 0; i < this.store.links.length; i++) {
-      const link = this.store.links[i];
-      const joints = this.physics.getSpinePoints(link.id);
+    for (let i = 0; i < links.length; i++) {
+      const link = links[i];
+      const joints = this.physics?.getSpinePoints(link.id);
       if (joints && joints.length >= 2) {
         curveCache.set(link.id, this.sampleCatmullRomChain(joints, 6));
       } else {
@@ -862,13 +945,13 @@ export class BioluminescentCanvasRenderer {
       }
     }
 
-    // Ambient Traveling Photon Packets
     this.frameCounter++;
-    if (this.frameCounter % 20 === 0 && this.store.links.length > 0) {
-      const speedScale = this.store.vault.settings?.optics?.packetSpeed || 1.10;
+    if (this.frameCounter % 20 === 0 && links.length > 0) {
+      const speedScale =
+        this.store?.vault?.settings?.optics?.packetSpeed || 1.1;
       const pool = focusId
-        ? this.store.links.filter((l) => l.source === focusId || l.target === focusId)
-        : this.store.links;
+        ? links.filter((l) => l.source === focusId || l.target === focusId)
+        : links;
       if (pool.length > 0) {
         const chosen = pool[Math.floor(Math.random() * pool.length)];
         const dst = this.store.nodeMap.get(chosen.target);
@@ -889,15 +972,18 @@ export class BioluminescentCanvasRenderer {
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // 1. Pure Pitch-Black Void (#000000)
+    // 1. Pitch-black void (#000000) with crisp source-over alpha compositing
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, w, h);
 
-    // 2. Ultra-Subtle Micro-Dot Grid (rgba(255, 255, 255, 0.035))
+    // 2. Micro-dot spatial grid
     const zoom = this.cam.zoom;
     const fineAlpha = Math.min(0.035, Math.max(0, (zoom - 0.25) * 0.05));
-    const macroAlpha = Math.min(0.042, Math.max(0.02, (0.75 - zoom) * 0.04 + 0.024));
+    const macroAlpha = Math.min(
+      0.042,
+      Math.max(0.02, (0.75 - zoom) * 0.04 + 0.024)
+    );
 
     const drawGrid = (spacing, alpha, dotSize) => {
       if (alpha <= 0.004) return;
@@ -921,13 +1007,12 @@ export class BioluminescentCanvasRenderer {
     drawGrid(48, fineAlpha, 1.0);
     drawGrid(240, macroAlpha, 1.2);
 
-    // World Space Transform
     ctx.save();
     ctx.translate(w * 0.5, h * 0.5);
     ctx.scale(zoom, zoom);
     ctx.translate(-this.cam.x, -this.cam.y);
 
-    if (this.physics.layoutMode === 'radial') {
+    if (this.physics?.layoutMode === 'radial') {
       ctx.save();
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
       ctx.lineWidth = 1 / zoom;
@@ -940,7 +1025,7 @@ export class BioluminescentCanvasRenderer {
       ctx.restore();
     }
 
-    // 3. Dynamic Velocity-Proportional Motion Blur Ghost Passes (when speed > 1.5)
+    // 3. Dynamic Velocity-Proportional Motion Blur Ghost Passes (speed > 1.5)
     if (motionSpeed > 1.5) {
       const blurMag = Math.min(34, (motionSpeed - 1.5) * 1.45) / zoom;
       const velAngle =
@@ -972,11 +1057,22 @@ export class BioluminescentCanvasRenderer {
       }
     }
 
-    // 4. Primary Razor-Sharp Dendritic Layer (source-over true colors)
-    this.renderDendriticLayer(ctx, zoom, curveCache, trunkCache, litSet, focusId, 0, 0, 1.0);
+    // 4. Primary Razor-Sharp Dendritic Layer
+    this.renderDendriticLayer(
+      ctx,
+      zoom,
+      curveCache,
+      trunkCache,
+      litSet,
+      focusId,
+      0,
+      0,
+      1.0
+    );
 
-    // 5. Traveling Photon Packets with Velocity-Proportional Streak Elongation
-    const streakBoost = motionSpeed > 1.5 ? Math.min(0.16, (motionSpeed - 1.5) * 0.008) : 0;
+    // 5. Traveling Photon Packets
+    const streakBoost =
+      motionSpeed > 1.5 ? Math.min(0.16, (motionSpeed - 1.5) * 0.008) : 0;
 
     for (let i = this.packets.length - 1; i >= 0; i--) {
       const p = this.packets[i];
@@ -992,7 +1088,10 @@ export class BioluminescentCanvasRenderer {
       const t = p.reverse ? 1 - p.progress : p.progress;
       const head = this.samplePolylineAt(samples, t);
       const trailSpan = 0.07 + streakBoost;
-      const tailT = Math.max(0, Math.min(1, p.reverse ? t + trailSpan : t - trailSpan));
+      const tailT = Math.max(
+        0,
+        Math.min(1, p.reverse ? t + trailSpan : t - trailSpan)
+      );
       const tail = this.samplePolylineAt(samples, tailT);
 
       const fade = Math.sin(p.progress * Math.PI);
@@ -1003,11 +1102,19 @@ export class BioluminescentCanvasRenderer {
       ctx.lineTo(head.x, head.y);
       ctx.strokeStyle = p.color;
       ctx.globalAlpha = fade * 0.88;
-      ctx.lineWidth = (p.size * (1.1 + streakBoost * 3.5)) / Math.pow(zoom, 0.25);
+      ctx.lineWidth =
+        (p.size * (1.1 + streakBoost * 3.5)) / Math.pow(zoom, 0.25);
       ctx.lineCap = 'round';
       ctx.stroke();
 
-      const pGrad = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, glowRadius);
+      const pGrad = ctx.createRadialGradient(
+        head.x,
+        head.y,
+        0,
+        head.x,
+        head.y,
+        glowRadius
+      );
       pGrad.addColorStop(0, '#ffffff');
       pGrad.addColorStop(0.38, p.color);
       pGrad.addColorStop(0.72, p.glowHex || p.color);
@@ -1020,11 +1127,11 @@ export class BioluminescentCanvasRenderer {
       ctx.globalAlpha = 1;
     }
 
-    ctx.restore(); // Exit World Space -> Screen Space Typography
+    ctx.restore();
     ctx.globalCompositeOperation = 'source-over';
 
-    // 6. Screen-Space Label Bounding-Box Solver (Zero Overlapping Labels)
-    const sorted = [...this.store.vault.nodes].sort((a, b) => {
+    // 6. Screen-Space Label Bounding-Box Solver
+    const sorted = [...nodes].sort((a, b) => {
       const sa =
         (a.id === this.selectedNodeId ? 240 : 0) +
         (a.id === this.hoveredNodeId ? 210 : 0) +
@@ -1056,7 +1163,7 @@ export class BioluminescentCanvasRenderer {
         } else if (depth === 2) {
           zoomFade = Math.min(1, Math.max(0, (zoom - 0.44) / 0.18));
         } else if (depth === 3) {
-          zoomFade = Math.min(1, Math.max(0, (zoom - 0.72) / 0.20));
+          zoomFade = Math.min(1, Math.max(0, (zoom - 0.72) / 0.2));
         } else {
           zoomFade = Math.min(1, Math.max(0, (zoom - 0.96) / 0.22));
         }
@@ -1065,7 +1172,9 @@ export class BioluminescentCanvasRenderer {
       if (zoomFade <= 0.04) continue;
 
       const scr = this.worldToScreen(node.x, node.y);
-      if (scr.x < -160 || scr.x > w + 160 || scr.y < -90 || scr.y > h + 90) continue;
+      if (scr.x < -160 || scr.x > w + 160 || scr.y < -90 || scr.y > h + 90) {
+        continue;
+      }
 
       const coreScrR = this.getNodeRadius(node) * zoom;
       const pal = this.resolveNodeTrunkPalette(node, trunkCache);
@@ -1102,13 +1211,10 @@ export class BioluminescentCanvasRenderer {
         boxW,
         boxH,
         x: lx - 5,
-        y: ly - 1,
-        anchorX: scr.x,
-        anchorY: scr.y
+        y: ly - 1
       });
     }
 
-    // Iterative Screen-Space Bounding-Box Relaxation (pushes nearby labels apart cleanly)
     const padGap = 4;
     for (let iter = 0; iter < 3; iter++) {
       for (let i = 0; i < candidates.length; i++) {
@@ -1123,7 +1229,6 @@ export class BioluminescentCanvasRenderer {
             Math.max(a.y - padGap, b.y - padGap);
 
           if (overlapX > 0 && overlapY > 0) {
-            // Higher-priority box `a` stays anchored; lower-priority box `b` deflects smoothly
             if (overlapY <= overlapX * 1.4) {
               const dirY = b.y + b.boxH * 0.5 >= a.y + a.boxH * 0.5 ? 1 : -1;
               b.y += dirY * (overlapY * 0.65);
@@ -1136,7 +1241,6 @@ export class BioluminescentCanvasRenderer {
       }
     }
 
-    // Commit Non-Overlapping Label Boxes
     const acceptedBoxes = [];
     for (let i = 0; i < candidates.length; i++) {
       const item = candidates[i];
@@ -1166,13 +1270,15 @@ export class BioluminescentCanvasRenderer {
       acceptedBoxes.push(rect);
 
       const visAlpha =
-        (typeof item.node._visAlpha === 'number' ? item.node._visAlpha : 1.0) * item.zoomFade;
+        (typeof item.node._visAlpha === 'number' ? item.node._visAlpha : 1.0) *
+        item.zoomFade;
 
       ctx.save();
       ctx.globalAlpha = visAlpha;
 
-      // Dark Obsidian Backing Halo (rgba(0, 0, 0, 0.85)) behind label
-      ctx.fillStyle = item.isHot ? 'rgba(0, 0, 0, 0.94)' : 'rgba(0, 0, 0, 0.85)';
+      ctx.fillStyle = item.isHot
+        ? 'rgba(0, 0, 0, 0.94)'
+        : 'rgba(0, 0, 0, 0.85)';
       ctx.beginPath();
       this.roundRect(ctx, item.x, item.y, item.boxW, item.boxH, 4);
       ctx.fill();
@@ -1199,7 +1305,11 @@ export class BioluminescentCanvasRenderer {
         (item.isHot || item.depth <= 1 ? '600 ' : '500 ') +
         item.fontSize +
         'px "Inter", sans-serif';
-      ctx.fillStyle = item.isHot ? '#ffffff' : item.depth <= 1 ? '#f4f4f5' : '#e4e4e7';
+      ctx.fillStyle = item.isHot
+        ? '#ffffff'
+        : item.depth <= 1
+        ? '#f4f4f5'
+        : '#e4e4e7';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(item.node.title, cursorX, textMidY);
@@ -1219,3 +1329,5 @@ export class BioluminescentCanvasRenderer {
     ctx.closePath();
   }
 }
+
+export default BioluminescentCanvasRenderer;
