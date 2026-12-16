@@ -1,10 +1,20 @@
 export const UPDATE_LOGS = [
   {
+    version: 'v1.0.4',
+    date: '2026-12-15',
+    title: 'Neural Arborization Physics, True Saturated Colors & Inertial Camera Glide',
+    changes: [
+      'Replaced additive white-out compositing with source-over rendering and dark obsidian backing halos (rgba(0, 0, 0, 0.85)) so Cyan, Violet, Indigo, Rose, Emerald, and Amber branches stay rich and distinct without blowing out to white.',
+      'Upgraded connections to 5-joint Verlet/spring worm spine chains with Spatial Hash Grid (120px cells) line-to-line and line-to-node 22px exclusion hitboxes, hard-shell 46px node spacing across wide tier radii (240/460/680/900px), deterministic Catmull-Rom dendritic sub-twigs, and screen-space label collision relaxation.',
+      'Added 1:1 zero-latency camera dragging with exponential momentum glide (0.90 decay), taut 0.42 spring node drag tethers with manual-only pinning, and dynamic velocity-proportional motion blur trails.'
+    ]
+  },
+  {
     version: 'v1.0.3',
     date: '2026-12-15',
     title: '6-Trunk Dendritic Renderer, Manual-Only Pinning & Educator Bridge',
     changes: [
-      'Upgraded 2D canvas to a pure #000000 pitch-black void with an ultra-subtle micro-dot grid and a 6-trunk bioluminescent dendritic nerve-tree (NW Violet, NE Indigo, W Rose, SW Emerald, S Cyan, SE Amber) tapering to glowing capillaries with additive photon flow.',
+      'Upgraded 2D canvas to a pure #000000 pitch-black void with an ultra-subtle micro-dot grid and a 6-trunk bioluminescent dendritic nerve-tree (NW Violet, NE Indigo, W Rose, SW Emerald, S Cyan, SE Amber) tapering to glowing capillaries with photon flow.',
       'Enforced manual-only node pinning so dragging moves nodes temporarily and releases smoothly on mouseup, while zoom-responsive label fading eliminates overlapping text.',
       'Added 1-click "Copy for Claude / Gemini" top-bar export, direct Anthropic Claude & Google Gemini BYOK presets with "Test Connection", and 4 educator assignment, starter code, Google Apps Script lab, and rubric generators.'
     ]
