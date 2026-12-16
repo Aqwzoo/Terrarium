@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self';" />
-  <title>CXRPOS — 2D Bioluminescent Spatial Knowledge Graph &amp; Game-Dev Studio</title>
+  <title>CXRPOS — 2D Bioluminescent Spatial Knowledge Graph &amp; CS Educator Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
@@ -20,7 +20,7 @@
         <path fill="#ffffff" d="M13.2 2.5c-2.6 0-4.8 1.2-6.1 3.1C5.1 6.1 3.6 7.9 3.6 10.1c0 1.4.6 2.7 1.6 3.6-.2.6-.3 1.2-.3 1.8 0 2.5 1.9 4.5 4.4 4.7.6 0 1.1-.1 1.6-.3.3 1.1.5 2.1.5 2.6h2.3c0-1.1-.3-2.5-.8-3.8 1.5-.3 2.8-1.1 3.7-2.2 1.7-.4 3-1.9 3-3.7 0-1-.4-1.9-1-2.6.5-.8.8-1.7.8-2.7 0-2.9-2.4-5.1-6.2-5.1zm-1.4 2.2c.9 0 1.7.2 2.4.5-.5.4-.8 1-.8 1.7 0 .4.3.7.7.7s.7-.3.7-.7c0-.4.3-.8.7-.9 1.2.6 2.1 1.7 2.1 3.1 0 .6-.2 1.2-.5 1.7-.6-.4-1.3-.6-2.1-.6-.4 0-.7.3-.7.7s.3.7.7.7c1.2 0 2.1.9 2.1 2.1 0 1.1-.8 2-1.9 2.1-.3-.8-1-1.4-1.9-1.4-.4 0-.7.3-.7.7s.3.7.7.7c.4 0 .7.3.7.7 0 .6-.6 1.1-1.4 1.1-.5 0-1-.2-1.3-.6-.2-.3-.6-.4-.9-.2-.3.2-.4.6-.2.9.2.3.4.5.6.7-.3.1-.7.2-1 .2-1.7 0-3-1.3-3-3 0-.5.1-1 .4-1.4.6.3 1.3.4 2 .3.4-.1.6-.4.6-.8-.1-.4-.4-.6-.8-.6-.8.1-1.6-.2-2.1-.8-.6-.6-.9-1.4-.9-2.2 0-1.6 1.2-2.9 2.8-3.1.4 0 .6-.3.6-.7 0-.3-.2-.6-.5-.7 1-1.4 2.6-2.2 4.4-2.2z" />
       </svg>
       <span class="brand-name">CXRPOS</span>
-      <span class="version-pill" id="headerVersionPill">v1.0.2</span>
+      <span class="version-pill" id="headerVersionPill">v1.0.3</span>
       <button type="button" class="info-btn" id="btnOpenChangelog" title="Release Notes &amp; Changelog" aria-label="Open Release Notes">i</button>
     </div>
 
@@ -71,7 +71,7 @@
     </button>
   </header>
 
-  <!-- Top-Right Security Posture, Context Pack & Actions -->
+  <!-- Top-Right Security Posture, Claude/Gemini Bridge & Actions -->
   <div class="hud-top-right surface-panel">
     <div class="telemetry-badge" id="telemetryBadge" title="All graph vaults and BYOK API keys remain strictly in local browser storage with direct client-side TLS requests and zero external analytics.">
       <span class="pulse-dot" id="telemetryDot"></span>
@@ -80,7 +80,15 @@
       <span class="hide-sm"><strong id="countNodes" style="color:#ffffff;">0</strong>N · <strong id="countLinks" style="color:#ffffff;">0</strong>S</span>
     </div>
 
-    <button type="button" class="btn-mono" id="btnOpenContextPack" title="Compile MASTER_CONTEXT.md for Cursor, Claude, or ChatGPT">
+    <button type="button" class="btn-mono" id="btnCopyForClaudeGemini" title="Copy active branch specs and [[WikiLinks]] formatted for pasting straight into claude.ai or gemini.google.com">
+      <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+      </svg>
+      <span>Copy for Claude / Gemini</span>
+    </button>
+
+    <button type="button" class="btn-mono" id="btnOpenContextPack" title="Compile MASTER_CONTEXT.md for Cursor, Claude, or Gemini">
       <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
         <polyline points="14 2 14 8 20 8"></polyline>
@@ -98,7 +106,7 @@
       <span>Node</span>
     </button>
 
-    <button type="button" class="btn-mono" id="btnToggleAiDrawer" title="Toggle AI Game-Dev Co-Designer">
+    <button type="button" class="btn-mono" id="btnToggleAiDrawer" title="Toggle AI Co-Designer &amp; Educator Studio">
       <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polyline points="4 17 10 11 4 5"></polyline>
         <line x1="12" y1="19" x2="20" y2="19"></line>
@@ -107,21 +115,21 @@
     </button>
   </div>
 
-  <!-- Bottom-Left Monochrome Status & Archetype Legend Bar -->
+  <!-- Bottom-Left Monochrome Status & 6-Trunk Dendritic Legend Bar -->
   <footer class="hud-bottom-left surface-panel hide-sm">
-    <span class="legend-tag"><i class="dot" style="background:#f59e0b;"></i>SYS</span>
-    <span class="legend-tag"><i class="dot" style="background:#06b6d4;"></i>CODE/GFX</span>
-    <span class="legend-tag"><i class="dot" style="background:#f43f5e;"></i>PHYS/BUG</span>
-    <span class="legend-tag"><i class="dot" style="background:#10b981;"></i>UI/LVL</span>
-    <span class="legend-tag"><i class="dot" style="background:#a855f7;"></i>AI/ART</span>
-    <span class="legend-tag"><i class="dot" style="background:#38bdf8;"></i>TASK</span>
+    <span class="legend-tag"><i class="dot" style="background:#a855f7;"></i>NW:VIOLET</span>
+    <span class="legend-tag"><i class="dot" style="background:#818cf8;"></i>NE:INDIGO</span>
+    <span class="legend-tag"><i class="dot" style="background:#f43f5e;"></i>W:ROSE</span>
+    <span class="legend-tag"><i class="dot" style="background:#10b981;"></i>SW:EMERALD</span>
+    <span class="legend-tag"><i class="dot" style="background:#06b6d4;"></i>S:CYAN</span>
+    <span class="legend-tag"><i class="dot" style="background:#f59e0b;"></i>SE:AMBER</span>
     <span class="divider-v">|</span>
     <span id="zoomLevelReadout" class="mono-dim" style="color:#ffffff;">95%</span>
     <span class="divider-v">|</span>
     <span class="muted-caption">Drag: Move · Scroll: Zoom · Click: Inspect</span>
   </footer>
 
-  <!-- Left Slide-Over Drawer: BYOK AI Co-Designer -->
+  <!-- Left Slide-Over Drawer: BYOK AI Co-Designer & Educator Studio -->
   <aside id="aiDrawer" class="side-drawer drawer-left surface-panel" aria-label="AI Co-Designer">
     <div class="drawer-head">
       <div class="drawer-head-title">
@@ -129,7 +137,7 @@
           <polyline points="4 17 10 11 4 5"></polyline>
           <line x1="12" y1="19" x2="20" y2="19"></line>
         </svg>
-        <span>AI Game-Dev Co-Designer</span>
+        <span>AI Co-Designer &amp; Lab Studio</span>
       </div>
       <div class="drawer-head-actions">
         <button type="button" class="btn-mono btn-xs" id="btnClearAiChat">Clear</button>
@@ -148,45 +156,49 @@
         <span id="aiAutoSpawnStatus">Auto-Spawn ON</span>
       </div>
 
+      <div class="micro-heading">1-Click Educator &amp; Assignment Generators</div>
       <div class="preset-grid" id="aiPresetGrid">
-        <button type="button" class="preset-chip" data-prompt="Architect System: Decompose the focused system into 3 modular subsystems with deterministic state contracts and [[WikiLinks]] back to this node.">
+        <button type="button" class="preset-chip" data-prompt="Generate Full Coding Assignment: Based on the focused system and its connected branch, create a complete classroom coding assignment with Problem Statement, Learning Objectives, Core Requirements, and Bonus Challenges. Spawn a linked assignment node with [[WikiLinks]] back to this system.">
           <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-            <polyline points="2 17 12 22 22 17"></polyline>
-            <polyline points="2 12 12 17 22 12"></polyline>
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
           </svg>
-          <span>Architect System</span>
+          <span>Generate Full Coding Assignment</span>
         </button>
-        <button type="button" class="preset-chip" data-prompt="Physics & Kinematics Math: Provide exact vector kinematics, spring-damper equations, or shader math for this node and spawn a dedicated implementation sub-node.">
+        <button type="button" class="preset-chip" data-prompt="Generate Starter Code (100% HTML or C++): Write clean, well-commented student starter code (choose pure single-file HTML5/Canvas/JS or modern C++ depending on the focused branch) with explicit // TODO: markers, deterministic architecture, and spawn a dedicated Starter Code node linked to this system.">
           <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            <polyline points="16 18 22 12 16 6"></polyline>
+            <polyline points="8 6 2 12 8 18"></polyline>
           </svg>
-          <span>Physics / Shader Math</span>
+          <span>Generate Starter Code (100% HTML or C++)</span>
         </button>
-        <button type="button" class="preset-chip" data-prompt="Edge-Case & Bug Audit: Audit this system and its linked neighbors for race conditions, frame-rate dependency, or physics tunneling, and spawn BUG/TASK nodes.">
-          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-          </svg>
-          <span>Edge-Case Audit</span>
-        </button>
-        <button type="button" class="preset-chip" data-prompt="Diegetic HUD & Flow: Design a diegetic UI feedback loop and state flow connected to this system and create linked UI specification nodes.">
+        <button type="button" class="preset-chip" data-prompt="Build Google Apps Script Lab: Create a ready-to-paste Google Apps Script classroom web app lab with complete Code.gs (doGet, sanitized data handlers) and Index.html (HTML5/JS client) tailored to the focused system, and spawn a linked GAS Lab node.">
           <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
             <line x1="3" y1="9" x2="21" y2="9"></line>
             <line x1="9" y1="21" x2="9" y2="9"></line>
           </svg>
-          <span>Design HUD Flow</span>
+          <span>Build Google Apps Script Lab</span>
+        </button>
+        <button type="button" class="preset-chip" data-prompt="Create Grading Rubric & Tests: Produce a 100-point grading rubric table, edge-case validation tests, and defensive coding checks for the focused system, and spawn a linked Rubric & Test Suite node.">
+          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+          <span>Create Grading Rubric &amp; Tests</span>
         </button>
       </div>
 
       <div class="chat-stream" id="aiChatStream">
         <div class="chat-msg assistant">
-          <strong>CXRPOS Co-Designer</strong> ready. Select any node on the canvas and trigger an engineering preset above—or type a custom architectural prompt—to synthesize interconnected specs and spawn new graph nodes.
+          <strong>CXRPOS Co-Designer</strong> ready. Select any node on the dendritic tree and click an educator generator above—or type a custom prompt—to synthesize interconnected assignments, starter code, Google Apps Script labs, and rubrics.
         </div>
       </div>
 
       <div class="chat-composer">
-        <textarea id="aiUserPrompt" placeholder="Describe a mechanic, shader pass, state machine, or bug..."></textarea>
+        <textarea id="aiUserPrompt" placeholder="Describe a mechanic, C++/HTML5 lab, Apps Script app, or rubric..."></textarea>
         <button type="button" class="btn-primary" id="btnSendAiPrompt" style="height:54px; padding:0 14px;">Send</button>
       </div>
     </div>
@@ -270,7 +282,7 @@
             <p style="font-size:11px; color:var(--text-secondary);">Local-First Spatial Architecture Studio · Zero-Telemetry Architecture</p>
           </div>
         </div>
-        <span class="version-pill" id="termsVersionBadge">v1.0.2</span>
+        <span class="version-pill" id="termsVersionBadge">v1.0.3</span>
       </div>
 
       <div class="consent-tab-bar" id="termsTabBar">
@@ -284,7 +296,7 @@
           <p>CXRPOS operates as a strictly local-first spatial workspace with zero third-party telemetry. Review our public terms and browser storage model before entering:</p>
           <div class="policy-box">
             <h4>User-Owned Intellectual Property</h4>
-            <p>All game specifications, architectural nodes, Markdown documents, and exported <code>MASTER_CONTEXT.md</code> packs remain 100% owned by you and are stored locally on your device.</p>
+            <p>All game specifications, CS assignments, architectural nodes, Markdown documents, and exported <code>MASTER_CONTEXT.md</code> packs remain 100% owned by you and are stored locally on your device.</p>
           </div>
           <div class="policy-box">
             <h4>Zero-Telemetry &amp; Client-Side TLS</h4>
@@ -296,7 +308,7 @@
           <div class="policy-box">
             <h4>CXRPOS Public Terms of Service (Effective December 15, 2026)</h4>
             <p><strong>1. Ownership:</strong> You retain full copyright and ownership over all content created within CXRPOS.</p>
-            <p><strong>2. BYOK AI Disclaimer:</strong> When you configure a personal API key for Google Gemini, OpenAI, Anthropic, or OpenRouter, requests are transmitted directly from your browser over HTTPS to your selected provider.</p>
+            <p><strong>2. BYOK AI Disclaimer:</strong> When you configure a personal API key for Anthropic Claude, Google Gemini, OpenAI, or OpenRouter, requests are transmitted directly from your browser over HTTPS to your selected provider.</p>
             <p><strong>3. No Warranty:</strong> CXRPOS is provided "as is". Export JSON backups regularly via Settings.</p>
           </div>
         </div>
@@ -320,7 +332,7 @@
     </div>
   </div>
 
-  <!-- Guaranteed White-on-Black Monochrome Update Logs Modal -->
+  <!-- White-on-Black Monochrome Update Logs Modal -->
   <div id="whatsNewModal" class="modal-overlay monochrome-backdrop" role="dialog" aria-modal="true" aria-labelledby="whatsNewTitle">
     <div class="monochrome-card">
       <div class="monochrome-head">
@@ -334,7 +346,7 @@
       </div>
       <div class="monochrome-body" id="whatsNewList"></div>
       <div class="monochrome-foot">
-        <span class="mono-dim" id="whatsNewFooterVersion">Release v1.0.2</span>
+        <span class="mono-dim" id="whatsNewFooterVersion">Release v1.0.3</span>
         <button type="button" class="monochrome-btn" id="btnToggleHistory">View Full History</button>
       </div>
     </div>
@@ -368,7 +380,7 @@
         </div>
         <textarea id="contextPackTextarea" class="context-output" readonly></textarea>
         <div class="row-between">
-          <span class="muted-caption">Paste into Cursor, Claude, or ChatGPT for full architectural awareness.</span>
+          <span class="muted-caption">Paste into Claude, Gemini, or Cursor for full architectural awareness.</span>
           <div style="display:flex; gap:8px;">
             <button type="button" class="btn-mono" id="btnDownloadContextPack">
               <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -422,21 +434,21 @@
             <div class="form-field">
               <label>Provider</label>
               <select id="setAiProvider" class="field-ctl">
+                <option value="anthropic">Claude (Anthropic)</option>
                 <option value="gemini">Google Gemini</option>
                 <option value="openai">OpenAI</option>
-                <option value="anthropic">Anthropic Claude</option>
                 <option value="openrouter">OpenRouter</option>
               </select>
             </div>
             <div class="form-field">
               <label>Model ID</label>
-              <input id="setAiModel" class="field-ctl" type="text" placeholder="gemini-2.5-flash" />
+              <input id="setAiModel" class="field-ctl" type="text" placeholder="claude-sonnet-4-20250514" />
             </div>
           </div>
 
           <div class="form-field">
             <label>API Key (Stored strictly in your browser localStorage)</label>
-            <input id="setAiKey" class="field-ctl" type="password" placeholder="Paste API key..." />
+            <input id="setAiKey" class="field-ctl" type="password" placeholder="Paste Anthropic, Gemini, OpenAI, or OpenRouter key..." />
           </div>
 
           <div class="two-col">
@@ -448,6 +460,11 @@
               <label><span>Temperature</span><span id="lblAiTemp">0.65</span></label>
               <input id="setAiTemp" type="range" min="0" max="1.2" step="0.05" value="0.65" />
             </div>
+          </div>
+
+          <div class="test-conn-bar">
+            <span id="aiTestStatus" class="mono-dim">Status: Ready to verify direct TLS key</span>
+            <button type="button" class="btn-mono btn-xs" id="btnTestAiConnection">Test Connection</button>
           </div>
 
           <label style="display:flex; align-items:center; gap:9px; cursor:pointer; color:#ffffff; font-size:12.5px;">
