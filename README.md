@@ -1,4 +1,4 @@
-# Terrarium
+# Terrarium (Currently Out Of Order)
 
 **Terrarium** is a local-first personal knowledge ledger, bioluminescent spatial map (**Mindsight**), and hardware-gated Model Context Protocol (MCP) memory engine. Every captured thought, CLI session, web chat, note, or file is dated, hashed, chained to the record before it, and stored exclusively on your own machine.
 
