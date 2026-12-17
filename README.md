@@ -1,13 +1,19 @@
-# CXRPOS (`v1.0.1`)
+# Terrarium
 
-**2D Bioluminescent Spatial Knowledge Graph & Game-Dev Second Brain** built with zero-build-step ES6+ Modules, Modular CSS3, and a 60 FPS HTML5 2D Canvas engine.
+**Terrarium** is a local-first personal knowledge ledger, bioluminescent spatial map (**Mindsight**), and hardware-gated Model Context Protocol (MCP) memory engine. Every captured thought, CLI session, web chat, note, or file is dated, hashed, chained to the record before it, and stored exclusively on your own machine.
 
-## Features
-- **60 FPS 2D Optical Canvas (`js/renderer.js`):** Deep obsidian spatial grid, smooth radial gradient node auras (`createRadialGradient`), 1-hop hover neighbor illumination, tapered quadratic Bezier tendrils, directional light packets, and cursor-centered exponential zoom (`0.08x` – `4.5x`).
-- **Force Physics & Manual-Only Pinning (`js/physics.js`):** Switch between `Constellation` (force-directed physics) and `Radial` (concentric root hierarchy). Dragging moves nodes temporarily and releases them back into live physics on `mouseup`; pinning is strictly manual via the Studio drawer's **Pin** toggle.
-- **Obsidian-Grade Note & `[[WikiLink]]` Studio (`js/store.js` & `js/app.js`):** Write, Split, and Preview Markdown modes, live `[[` autocomplete, automatic node sprouting, incoming backlink tracking, undo/redo history, and 1-click **Export AI Context Pack** (`MASTER_CONTEXT.md`).
-- **Direct Browser BYOK AI Co-Designer (`js/ai-agent.js`):** Connect Google Gemini, OpenAI, Anthropic Claude, or OpenRouter using your local API key to synthesize subsystems and spawn interconnected nodes via `cxrpos-actions`.
-- **Public Onboarding & Release Notes (`js/changelog.js`):** First-visit Terms of Service & Local Storage notice plus an automatic white-on-black "What's New" modal.
+## Core Architecture
 
-## Deployment (GitHub Pages / Static Hosting)
-Because CXRPOS uses native ES6 modules (`<script type="module">`), serve the repository over HTTP/HTTPS (such as GitHub Pages, Vercel, Netlify, or `npx serve .`) rather than opening `index.html` over `file://`.
+| Layer | Module | Responsibilities |
+| :--- | :--- | :--- |
+| **Vault & Ledger** | `js/store.js` | Append-only `SHA-256` hash-chained entries, immutable version history (`supersedesId`), standalone `.proof.json` verification bundles, OpenTimestamps Merkle receipts, local lexical + semantic vector search, and bidirectional `[[WikiLink]]` sync. |
+| **Privacy Firewall** | `js/store.js` | Pre-ingestion secret/key/recovery-phrase blocker, third-party health mention quarantine, encrypted/locked private entries, biometric/passcode assistant unlock gate, scrubbed outbound request audit log, and strict **No-AI Offline Mode**. |
+| **Mindsight Canvas** | `js/renderer.js` | High-DPI HTML5 Canvas bioluminescent constellation renderer with a continuous projection slider morphing from an anatomical brainstem-and-cortex layout (`0%`) to tight semantic topic clusters (`100%`). |
+| **MCP & Connectors** | `js/mcp-bridge.js` | Universal MCP JSON-RPC bridge for Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, Windsurf, and local LM Studio / Ollama models, plus one-word `undo` for agent actions. |
+| **Native C++20 Core** | `cpp/terrarium_core.hpp` | Zero-dependency C++20 companion ledger and stdio JSON-RPC MCP daemon for native desktop and CLI integration. |
+
+## Quick Start (Web App)
+
+1. Serve the project directory with any static HTTP server (required for ES modules and `crypto.subtle`):
+   ```bash
+   python3 -m http.server 8080
